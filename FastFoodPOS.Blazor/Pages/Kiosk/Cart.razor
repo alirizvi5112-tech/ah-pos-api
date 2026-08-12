@@ -1,0 +1,102 @@
+@page "/cart"
+@using FastFoodPOS.Blazor.Models
+@using FastFoodPOS.Blazor.Services
+@inject CartState CartSvc
+@inject NavigationManager Nav
+@inject MediaUrl Media
+
+<div class="kiosk-body kiosk-cart-page" data-kiosk-page="cart">
+    <header class="kiosk-cart-page__header">
+        <button type="button" class="kiosk-cart-page__back" @onclick='() => Nav.NavigateTo("/categories")'>
+            <i class="bi bi-arrow-left"></i> Menu
+        </button>
+        <h1 class="kiosk-cart-page__title">Your Cart</h1>
+        @if (CartSvc.Items.Any())
+        {
+            <button type="button" class="kiosk-cart-page__clear" @onclick="ClearCart" aria-label="Clear cart">
+                <i class="bi bi-trash"></i>
+            </button>
+        }
+        else
+        {
+            <div style="width:56px"></div>
+        }
+    </header>
+
+    <main class="kiosk-cart-page__scroll">
+        @if (!CartSvc.Items.Any())
+        {
+            <div class="kiosk-cart-empty">
+                <i class="bi bi-cart-x kiosk-cart-empty__icon"></i>
+                <p class="fs-5 fw-semibold mb-1">Your cart is empty</p>
+                <p class="text-muted">Add items from the menu to get started</p>
+                <button type="button" class="kiosk-cart-empty__btn" @onclick='() => Nav.NavigateTo("/categories")'>
+                    Browse Menu
+                </button>
+            </div>
+        }
+        else
+        {
+            @foreach (var item in CartSvc.Items.ToList())
+            {
+                <div class="kiosk-cart-item">
+                    <img class="kiosk-cart-item__image" src="@Media.Resolve(item.Image)" alt="" />
+                    <div class="kiosk-cart-item__body">
+                        <p class="kiosk-cart-item__name">@item.Name</p>
+                        <p class="kiosk-cart-item__meta">@item.Size</p>
+                        <div class="kiosk-cart-item__qty">
+                            <button type="button" class="kiosk-cart-item__qty-btn" @onclick="() => ChangeQty(item, item.Quantity - 1)">−</button>
+                            <span class="kiosk-cart-item__qty-value">@item.Quantity</span>
+                            <button type="button" class="kiosk-cart-item__qty-btn" @onclick="() => ChangeQty(item, item.Quantity + 1)">+</button>
+                        </div>
+                    </div>
+                    <div class="kiosk-cart-item__right">
+                        <span class="kiosk-cart-item__price">@Format(item.UnitPrice * item.Quantity)</span>
+                        <button type="button" class="kiosk-cart-item__remove" @onclick="() => Remove(item)" aria-label="Remove">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    </div>
+                </div>
+            }
+
+            <div class="kiosk-cart-add-more-wrap">
+                <button type="button" class="kiosk-cart-add-more" @onclick='() => Nav.NavigateTo("/categories")'>
+                    <i class="bi bi-plus-lg"></i> Add More Item
+                </button>
+            </div>
+        }
+    </main>
+
+    @if (CartSvc.Items.Any())
+    {
+        <footer class="kiosk-cart-summary">
+            <div class="kiosk-cart-summary__row">
+                <span>Subtotal</span>
+                <span>@Format(CartSvc.Subtotal)</span>
+            </div>
+            <div class="kiosk-cart-summary__row">
+                <span>GST (15%)</span>
+                <span>@Format(CartSvc.Tax)</span>
+            </div>
+            <div class="kiosk-cart-summary__total">
+                <span>Total</span>
+                <span>@Format(CartSvc.Total)</span>
+            </div>
+            <button type="button" class="kiosk-cart-summary__checkout" @onclick='() => Nav.NavigateTo("/checkout")'>
+                Proceed to Checkout
+            </button>
+        </footer>
+    }
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync() => await CartSvc.LoadAsync();
+
+    private async Task ChangeQty(CartItem item, int qty) => await CartSvc.SetQuantityAsync(item, qty);
+
+    private async Task Remove(CartItem item) => await CartSvc.RemoveAsync(item);
+
+    private async Task ClearCart() => await CartSvc.ClearAsync();
+
+    private static string Format(decimal n) => "Rs. " + n.ToString("N2");
+}

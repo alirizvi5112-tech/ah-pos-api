@@ -1,0 +1,36 @@
+﻿@inherits LayoutComponentBase
+@inject NavigationManager Nav
+
+<div class="qa-shell">
+    <aside class="qa-sidebar">
+        <div class="qa-brand">
+            <div class="qa-brand__mark">QA</div>
+            <div>
+                <div class="qa-brand__title">QA Reports</div>
+                <div class="qa-brand__sub">FastFood POS</div>
+            </div>
+        </div>
+        <nav class="qa-nav">
+            <a class="qa-nav__link @(IsActive("/") ? "is-active" : "")" href="/"><i class="bi bi-speedometer2"></i> Dashboard</a>
+            <a class="qa-nav__link @(IsActive("/reports") ? "is-active" : "")" href="/reports"><i class="bi bi-journal-text"></i> Reports</a>
+            <a class="qa-nav__link @(IsActive("/compare") ? "is-active" : "")" href="/compare"><i class="bi bi-columns-gap"></i> Compare</a>
+            <a class="qa-nav__link @(IsActive("/search") ? "is-active" : "")" href="/search"><i class="bi bi-search"></i> Search</a>
+        </nav>
+        <div class="qa-sidebar__footer">
+            <div>Auto-discovers JSON in</div>
+            <code>QA_Automation/reports</code>
+        </div>
+    </aside>
+    <main class="qa-main">
+        @Body
+    </main>
+</div>
+
+@code {
+    private bool IsActive(string path)
+    {
+        var rel = Nav.ToBaseRelativePath(Nav.Uri);
+        if (string.IsNullOrEmpty(rel) || rel == "/") return path == "/";
+        return rel.StartsWith(path.TrimStart('/'), StringComparison.OrdinalIgnoreCase);
+    }
+}

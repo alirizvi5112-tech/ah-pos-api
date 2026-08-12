@@ -1,0 +1,208 @@
+@page "/kitchen"
+@using FastFoodPOS.Blazor.Models
+@using FastFoodPOS.Blazor.Services
+@inject ApiClient Api
+@implements IDisposable
+
+<PageTitle>Kitchen Orders</PageTitle>
+
+<div class="kitchen-page">
+    <header class="kitchen-header">
+        <div class="kitchen-header__brand">
+            <div class="kitchen-header__logo" aria-hidden="true"><span>M</span></div>
+            <h1 class="kitchen-header__title">Kitchen Orders</h1>
+        </div>
+        <div class="kitchen-header__meta">
+            <div class="kitchen-header__refresh">
+                <span class="kitchen-header__refresh-dot @(_error != null ? "is-error" : "")"></span>
+                <span>@(_error != null ? "Connection issue" : "Live · polling every 5s")</span>
+            </div>
+            <span>Last updated: <strong>@_lastUpdated</strong></span>
+        </div>
+    </header>
+
+    @if (_error != null)
+    {
+        <div class="alert alert-danger m-3 mb-0">@_error</div>
+    }
+
+    <main class="kitchen-board">
+        @foreach (var col in _columns)
+        {
+            var columnOrders = OrdersIn(col.Key);
+            <section class="kitchen-column">
+                <div class="kitchen-column__header kitchen-column__header--@col.Css">
+                    <span>@col.Title</span>
+                    <span class="kitchen-column__count">@columnOrders.Count</span>
+                </div>
+                <div class="kitchen-column__body">
+                    @if (columnOrders.Count == 0)
+                    {
+                        <div class="kitchen-column__empty">No orders</div>
+                    }
+                    else
+                    {
+                        @foreach (var order in columnOrders)
+                        {
+                            var orderId = order.Id;
+                            <article class="kitchen-order-card" @key="orderId">
+                                <div class="kitchen-order-card__number">@order.OrderNumber</div>
+                                <div class="kitchen-order-card__time">
+                                    <i class="bi bi-clock" aria-hidden="true"></i>
+                                    <span>@FormatTime(order.CreatedDate)</span>
+                                </div>
+                                <ul class="kitchen-order-card__items">
+                                    @if (order.Items != null && order.Items.Count > 0)
+                                    {
+                                        @foreach (var item in order.Items)
+                                        {
+                                            <li class="kitchen-order-card__item">
+                                                <span class="kitchen-order-card__item-qty">@item.Quantity</span>
+                                                <span class="kitchen-order-card__item-name">@(string.IsNullOrWhiteSpace(item.ProductName) ? $"Product #{item.ProductId}" : item.ProductName)</span>
+                                            </li>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <li class="kitchen-order-card__item">
+                                            <span class="kitchen-order-card__item-name">No items</span>
+                                        </li>
+                                    }
+                                </ul>
+
+                                @if (col.Key == "new")
+                                {
+                                    <button type="button"
+                                            class="kitchen-order-card__action kitchen-order-card__action--start"
+                                            disabled="@_busy"
+                                            @onclick='() => SetStatusAsync(orderId, "preparing")'>
+                                        Start Preparing
+                                    </button>
+                                }
+                                else if (col.Key == "preparing")
+                                {
+                                    <button type="button"
+                                            class="kitchen-order-card__action kitchen-order-card__action--ready"
+                                            disabled="@_busy"
+                                            @onclick='() => SetStatusAsync(orderId, "ready")'>
+                                        Mark Ready
+                                    </button>
+                                }
+                                else if (col.Key == "ready")
+                                {
+                                    <button type="button"
+                                            class="kitchen-order-card__action kitchen-order-card__action--done"
+                                            disabled="@_busy"
+                                            @onclick='() => SetStatusAsync(orderId, "completed")'>
+                                        Complete
+                                    </button>
+                                }
+                            </article>
+                        }
+                    }
+                </div>
+            </section>
+        }
+    </main>
+</div>
+
+@code {
+    private List<OrderResponse> _orders = new();
+    private string? _error;
+    private string _lastUpdated = "—";
+    private bool _busy;
+    private System.Threading.Timer? _timer;
+    private readonly SemaphoreSlim _loadLock = new(1, 1);
+
+    private readonly (string Key, string Title, string Css)[] _columns =
+    {
+        ("new", "New", "new"),
+        ("preparing", "Preparing", "preparing"),
+        ("ready", "Ready", "ready"),
+        ("completed", "Completed", "completed")
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _timer = new System.Threading.Timer(async _ =>
+        {
+            try { await InvokeAsync(LoadAsync); }
+            catch { /* ignore timer races during dispose */ }
+        }, null, 5000, 5000);
+    }
+
+    private List<OrderResponse> OrdersIn(string key) => key switch
+    {
+        "new" => _orders.Where(o => IsStatus(o, "pending") || IsStatus(o, "confirmed")).ToList(),
+        "preparing" => _orders.Where(o => IsStatus(o, "preparing")).ToList(),
+        "ready" => _orders.Where(o => IsStatus(o, "ready")).ToList(),
+        "completed" => _orders.Where(o => IsStatus(o, "completed")).ToList(),
+        _ => new List<OrderResponse>()
+    };
+
+    private static bool IsStatus(OrderResponse order, string status) =>
+        string.Equals(order.Status?.Trim(), status, StringComparison.OrdinalIgnoreCase);
+
+    private async Task LoadAsync()
+    {
+        await _loadLock.WaitAsync();
+        try
+        {
+            _orders = await Api.GetKitchenOrdersAsync() ?? new();
+            _lastUpdated = DateTime.Now.ToString("HH:mm:ss");
+            _error = null;
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _loadLock.Release();
+            await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    private async Task SetStatusAsync(int id, string status)
+    {
+        if (_busy) return;
+        _busy = true;
+        _error = null;
+        try
+        {
+            var updated = await Api.UpdateOrderStatusAsync(id, status);
+            if (updated == null)
+            {
+                _error = $"Could not update order #{id} to '{status}'. Check API connection.";
+                return;
+            }
+
+            var existing = _orders.FirstOrDefault(o => o.Id == id);
+            if (existing != null)
+                existing.Status = updated.Status;
+
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string FormatTime(DateTime dt)
+    {
+        var local = dt.Kind == DateTimeKind.Utc ? dt.ToLocalTime() : dt;
+        return local.ToString("HH:mm:ss");
+    }
+
+    public void Dispose()
+    {
+        _timer?.Dispose();
+        _loadLock.Dispose();
+    }
+}

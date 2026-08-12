@@ -1,0 +1,140 @@
+﻿@page "/"
+@inject QaApiClient Api
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<PageTitle>QA Dashboard</PageTitle>
+
+<h1 class="qa-page-title">QA Automation Dashboard</h1>
+<p class="qa-page-sub">Live view of Playwright reports discovered under <code>QA_Automation/reports</code>.</p>
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <div class="qa-alert qa-alert--error">@_error</div>
+}
+else if (_dash == null)
+{
+    <div class="qa-empty">Loading dashboard…</div>
+}
+else
+{
+    <div class="qa-kpi-grid">
+        <div class="qa-kpi"><div class="qa-kpi__label">Total Reports</div><div class="qa-kpi__value">@_dash.TotalReports</div></div>
+        <div class="qa-kpi qa-kpi--pass"><div class="qa-kpi__label">Passed Reports</div><div class="qa-kpi__value">@_dash.PassedReports</div></div>
+        <div class="qa-kpi qa-kpi--fail"><div class="qa-kpi__label">Failed Reports</div><div class="qa-kpi__value">@_dash.FailedReports</div></div>
+        <div class="qa-kpi"><div class="qa-kpi__label">Modules Tested</div><div class="qa-kpi__value">@_dash.ModulesTested</div></div>
+        <div class="qa-kpi"><div class="qa-kpi__label">Last Test Date</div><div class="qa-kpi__value" style="font-size:1.05rem">@FormatDate(_dash.LastTestDate)</div></div>
+        <div class="qa-kpi">
+            <div class="qa-kpi__label">Latest Report</div>
+            <div class="qa-kpi__value" style="font-size:1rem">
+                @if (_dash.LatestReport != null)
+                {
+                    <a href="@($"/reports/{_dash.LatestReport.Id}")">@_dash.LatestReport.Module</a>
+                }
+                else { <span>—</span> }
+            </div>
+        </div>
+    </div>
+
+    <div class="qa-grid-2">
+        <div class="qa-card">
+            <div class="qa-card__title">Pass vs Fail</div>
+            <canvas id="chartPassFail" height="180"></canvas>
+        </div>
+        <div class="qa-card">
+            <div class="qa-card__title">Module-wise Results</div>
+            <canvas id="chartModules" height="180"></canvas>
+        </div>
+    </div>
+
+    <div class="qa-card qa-section">
+        <div class="qa-card__title">Timeline of Executions</div>
+        <canvas id="chartTimeline" height="100"></canvas>
+    </div>
+
+    <div class="qa-card">
+        <div class="qa-card__title">
+            <span>Recent Reports</span>
+            <a class="qa-btn qa-btn--sm" href="/reports">View all</a>
+        </div>
+        <div class="table-responsive">
+            <table class="qa-table">
+                <thead>
+                    <tr>
+                        <th>Date</th><th>Module</th><th>Result</th><th>Passed</th><th>Failed</th><th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                @foreach (var r in _dash.RecentReports)
+                {
+                    <tr>
+                        <td>@r.Date @r.Time</td>
+                        <td>@r.Module</td>
+                        <td><span class="qa-badge @BadgeClass(r.OverallResult)">@r.OverallResult</span></td>
+                        <td>@r.Passed</td>
+                        <td>@r.Failed</td>
+                        <td><a class="qa-btn qa-btn--sm qa-btn--primary" href="@($"/reports/{r.Id}")">Open</a></td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    private DashboardDto? _dash;
+    private string? _error;
+    private bool _chartsReady;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _dash = await Api.GetDashboardAsync();
+            if (_dash == null) _error = "Dashboard API returned no data. Is the QA Reports API running on :5251?";
+        }
+        catch (Exception ex)
+        {
+            _error = "Unable to load dashboard. Start FastFoodPOS.QAReports.API on http://localhost:5251. " + ex.Message;
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_dash == null || _chartsReady) return;
+        _chartsReady = true;
+        try
+        {
+            await JS.InvokeVoidAsync("QaCharts.passFail", "chartPassFail", _dash.PassedReports, _dash.FailedReports);
+            var labels = _dash.ModuleResults.Select(m => m.Name).ToArray();
+            var passed = _dash.ModuleResults.Select(m => m.Passed).ToArray();
+            var failed = _dash.ModuleResults.Select(m => m.Failed).ToArray();
+            await JS.InvokeVoidAsync("QaCharts.modules", "chartModules", labels, passed, failed);
+            var tLabels = _dash.Timeline.Select(t => t.Date).ToArray();
+            var tPass = _dash.Timeline.Select(t => t.Passed).ToArray();
+            var tFail = _dash.Timeline.Select(t => t.Failed).ToArray();
+            await JS.InvokeVoidAsync("QaCharts.timeline", "chartTimeline", tLabels, tPass, tFail);
+        }
+        catch { /* Chart.js may still be loading */ }
+    }
+
+    private static string FormatDate(DateTimeOffset? d) =>
+        d == null ? "—" : d.Value.ToLocalTime().ToString("dd MMM yyyy");
+
+    private static string BadgeClass(string overall) =>
+        overall.Contains("FAIL", StringComparison.OrdinalIgnoreCase) && !overall.Contains("FINDINGS", StringComparison.OrdinalIgnoreCase)
+            ? "qa-badge--fail"
+            : overall.Contains("FINDINGS", StringComparison.OrdinalIgnoreCase) ? "qa-badge--warn" : "qa-badge--pass";
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("QaCharts.destroy", "chartPassFail");
+            await JS.InvokeVoidAsync("QaCharts.destroy", "chartModules");
+            await JS.InvokeVoidAsync("QaCharts.destroy", "chartTimeline");
+        }
+        catch { }
+    }
+}

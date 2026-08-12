@@ -1,0 +1,67 @@
+@page "/search"
+@inject QaApiClient Api
+
+<PageTitle>Search QA</PageTitle>
+
+<h1 class="qa-page-title">Search</h1>
+<p class="qa-page-sub">Search reports by module, title, bug summary, severity, or status.</p>
+
+<div class="qa-toolbar">
+    <div class="qa-field" style="flex:1">
+        <label>Query</label>
+        <input style="min-width:280px;width:100%" @bind="_q" @onkeydown="OnKey" placeholder="e.g. availability, category, High, FAIL" />
+    </div>
+    <button class="qa-btn qa-btn--primary" @onclick="Run">Search</button>
+</div>
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <div class="qa-alert qa-alert--error">@_error</div>
+}
+
+@if (_ran)
+{
+    <div class="qa-card qa-section">
+        <div class="qa-card__title">Reports (@_reports.Count)</div>
+        <table class="qa-table">
+            <thead><tr><th>Date</th><th>Module</th><th>Result</th><th></th></tr></thead>
+            <tbody>
+            @foreach (var r in _reports)
+            {
+                <tr>
+                    <td>@r.Date @r.Time</td>
+                    <td>@r.Module</td>
+                    <td><span class="qa-badge">@r.OverallResult</span></td>
+                    <td><a class="qa-btn qa-btn--sm qa-btn--primary" href="@($"/reports/{r.Id}")">Open</a></td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private string _q = "";
+    private bool _ran;
+    private string? _error;
+    private List<ReportSummaryDto> _reports = new();
+
+    private async Task OnKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter") await Run();
+    }
+
+    private async Task Run()
+    {
+        _error = null;
+        _ran = true;
+        try
+        {
+            _reports = await Api.GetReportsAsync(q: _q) ?? new();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+}

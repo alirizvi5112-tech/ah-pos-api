@@ -1,0 +1,152 @@
+@page "/reports"
+@inject QaApiClient Api
+
+<PageTitle>QA Reports</PageTitle>
+
+<h1 class="qa-page-title">Report List</h1>
+<p class="qa-page-sub">Filter and open automation runs. JSON and Markdown QA reports under <code>QA_Automation/reports</code> are discovered automatically.</p>
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <div class="qa-alert qa-alert--error">@_error</div>
+}
+
+<div class="qa-toolbar">
+    <div class="qa-field">
+        <label>Search</label>
+        <input @bind="_q" @bind:event="oninput" placeholder="Module, title…" />
+    </div>
+    <div class="qa-field">
+        <label>Overall</label>
+        <select @bind="_overall">
+            <option value="">All</option>
+            <option value="PASS">PASS</option>
+            <option value="FAIL">FAIL</option>
+            <option value="FINDINGS">FINDINGS</option>
+        </select>
+    </div>
+    <div class="qa-field">
+        <label>Severity</label>
+        <select @bind="_severity">
+            <option value="">All</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+            <option value="warning">Warning</option>
+        </select>
+    </div>
+    <div class="qa-field">
+        <label>Module</label>
+        <input @bind="_module" placeholder="e.g. Product" />
+    </div>
+    <button class="qa-btn qa-btn--primary" @onclick="Load">Apply</button>
+    <button class="qa-btn" @onclick="Reset">Reset</button>
+</div>
+
+<div class="qa-card">
+    <div class="table-responsive">
+        <table class="qa-table">
+                <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Time</th>
+                    <th>Report</th>
+                    <th>Module</th>
+                    <th>Report Type</th>
+                    <th>Overall Result</th>
+                    <th>Passed</th>
+                    <th>Failed</th>
+                    <th>Warnings</th>
+                    <th>Critical</th>
+                    <th>High</th>
+                    <th>Medium</th>
+                    <th>Low</th>
+                    <th>Duration</th>
+                    <th>File</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+            @if (_reports.Count == 0)
+            {
+                <tr><td colspan="16" class="text-muted">No reports match the current filters.</td></tr>
+            }
+            @foreach (var r in _reports)
+            {
+                <tr>
+                    <td>@r.Date</td>
+                    <td>@r.Time</td>
+                    <td><strong>@r.Title</strong></td>
+                    <td>@r.Module</td>
+                    <td><span class="qa-badge @TypeBadge(r.ReportType)">@r.ReportType</span></td>
+                    <td><span class="qa-badge @BadgeClass(r.OverallResult)">@r.OverallResult</span></td>
+                    <td>@r.Passed</td>
+                    <td>@r.Failed</td>
+                    <td>@r.Warnings</td>
+                    <td>@r.Critical</td>
+                    <td>@r.High</td>
+                    <td>@r.Medium</td>
+                    <td>@r.Low</td>
+                    <td>@(r.DurationSeconds.HasValue ? $"{r.DurationSeconds:0}s" : "—")</td>
+                    <td class="small text-muted">@(r.SourceFileName ?? r.FileName)</td>
+                    <td class="qa-actions-cell">
+                        <div class="qa-actions qa-actions--row">
+                            <a class="qa-btn qa-btn--sm qa-btn--primary" href="@($"/reports/{Uri.EscapeDataString(r.Id)}")">Open</a>
+                            @if (r.HasScreenshots)
+                            {
+                                <a class="qa-btn qa-btn--sm" href="@($"/reports/{Uri.EscapeDataString(r.Id)}#screenshots")">Screenshots</a>
+                            }
+                        </div>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private List<ReportSummaryDto> _reports = new();
+    private string? _error;
+    private string _q = "";
+    private string _overall = "";
+    private string _severity = "";
+    private string _module = "";
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        _error = null;
+        try
+        {
+            _reports = await Api.GetReportsAsync(
+                string.IsNullOrWhiteSpace(_module) ? null : _module,
+                string.IsNullOrWhiteSpace(_overall) ? null : _overall,
+                string.IsNullOrWhiteSpace(_severity) ? null : _severity,
+                string.IsNullOrWhiteSpace(_q) ? null : _q) ?? new();
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+            _reports = new();
+        }
+    }
+
+    private async Task Reset()
+    {
+        _q = _overall = _severity = _module = "";
+        await Load();
+    }
+
+    private static string BadgeClass(string overall) =>
+        overall.Contains("FAIL", StringComparison.OrdinalIgnoreCase) && !overall.Contains("FINDINGS", StringComparison.OrdinalIgnoreCase)
+            ? "qa-badge--fail"
+            : overall.Contains("FINDINGS", StringComparison.OrdinalIgnoreCase) ? "qa-badge--warn" : "qa-badge--pass";
+
+    private static string TypeBadge(string? type) =>
+        (type ?? "").Contains("Post-Fix", StringComparison.OrdinalIgnoreCase) ? "qa-badge--info"
+        : (type ?? "").Contains("Initial", StringComparison.OrdinalIgnoreCase) ? "qa-badge--warn"
+        : "qa-badge--pass";
+}

@@ -1,0 +1,129 @@
+@page "/customer-details"
+@using FastFoodPOS.Blazor.Models
+@using FastFoodPOS.Blazor.Services
+@inject CartState Cart
+@inject ApiClient Api
+@inject KioskSession Session
+@inject NavigationManager Nav
+
+<div class="kiosk-body kiosk-customer-page" data-kiosk-page="customer-details">
+    <header class="kiosk-customer-header">
+        <button type="button"
+                class="kiosk-customer-header__back"
+                @onclick='() => Nav.NavigateTo("/checkout")'
+                aria-label="Back to checkout">
+            <i class="bi bi-arrow-left"></i>
+        </button>
+        <h1 class="kiosk-customer-header__title">Customer Details</h1>
+        <div class="kiosk-customer-header__spacer" aria-hidden="true"></div>
+    </header>
+
+    <main class="kiosk-customer-scroll">
+        <section class="kiosk-customer-card">
+            <h2 class="kiosk-customer-card__title">Your Information</h2>
+            <p class="kiosk-customer-card__subtitle">Optional — leave blank to continue without contact details.</p>
+
+            <div class="kiosk-customer-field">
+                <label class="kiosk-customer-label" for="customer-name">Customer Name (Optional)</label>
+                <input id="customer-name"
+                       class="kiosk-customer-input"
+                       type="text"
+                       placeholder="Enter your name"
+                       autocomplete="name"
+                       @bind="_name" />
+            </div>
+
+            <div class="kiosk-customer-field">
+                <label class="kiosk-customer-label" for="customer-email">Customer Email (Optional)</label>
+                <input id="customer-email"
+                       class="kiosk-customer-input"
+                       type="email"
+                       placeholder="name@example.com"
+                       autocomplete="email"
+                       @bind="_email" />
+                <p class="kiosk-customer-help">If provided, your receipt is emailed automatically when you confirm the order.</p>
+            </div>
+
+            @if (!string.IsNullOrEmpty(_error))
+            {
+                <div class="alert alert-danger mt-3 mb-0">@_error</div>
+            }
+        </section>
+    </main>
+
+    <footer class="kiosk-customer-footer">
+        <button type="button"
+                class="kiosk-customer-confirm-btn"
+                disabled="@_busy"
+                @onclick="Confirm">
+            <i class="bi bi-check-circle" aria-hidden="true"></i>
+            @(_busy ? "Confirming…" : "Confirm Order")
+        </button>
+    </footer>
+</div>
+
+@code {
+    private string _name = "";
+    private string _email = "";
+    private string? _error;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Cart.LoadAsync();
+        if (!Cart.Items.Any()) Nav.NavigateTo("/cart");
+        if (string.IsNullOrEmpty(await Session.GetAsync("kiosk_checkout_payment")))
+            Nav.NavigateTo("/checkout");
+    }
+
+    private async Task Confirm()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            var email = string.IsNullOrWhiteSpace(_email) ? null : _email.Trim();
+            if (email != null && (email.IndexOf('@') < 1 || !email.Contains('.') || email.Contains(' ')))
+            {
+                _error = "Please enter a valid email address.";
+                return;
+            }
+
+            var payment = await Session.GetAsync("kiosk_checkout_payment") ?? "cash";
+            var orderType = await Session.GetAsync("kiosk_checkout_order_type")
+                ?? await Session.GetAsync("kiosk_order_type")
+                ?? "dine-in";
+
+            var payload = new OrderCreateRequest
+            {
+                Items = Cart.Items.Select(i => new OrderItemRequest { ProductId = i.ProductId, Quantity = i.Quantity }).ToList(),
+                PaymentMethod = payment,
+                OrderType = orderType,
+                CustomerName = string.IsNullOrWhiteSpace(_name) ? null : _name.Trim(),
+                CustomerEmail = email
+            };
+
+            var response = await Api.SubmitOrderAsync(payload);
+            if (response == null)
+            {
+                _error = "Order failed. Please try again.";
+                return;
+            }
+
+            var receiptJson = System.Text.Json.JsonSerializer.Serialize(response, JsonOpts.Default);
+            await Session.SetAsync("kiosk_last_order", receiptJson);
+            await Session.RemoveAsync("kiosk_checkout_payment");
+            await Session.RemoveAsync("kiosk_checkout_order_type");
+            await Cart.ClearAsync();
+            Nav.NavigateTo("/order-success");
+        }
+        catch (Exception ex)
+        {
+            _error = string.IsNullOrWhiteSpace(ex.Message) ? "Order failed. Please try again." : ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+}

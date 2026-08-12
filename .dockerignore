@@ -1,0 +1,9 @@
+**/.git
+**/bin
+**/obj
+**/Emails/**
+**/Uploads/**
+**/*.db
+**/*.db-*
+**/node_modules
+**/.vs

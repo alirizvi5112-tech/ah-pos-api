@@ -1,0 +1,118 @@
+@page "/compare"
+@inject QaApiClient Api
+@inject NavigationManager Nav
+
+<PageTitle>Compare Reports</PageTitle>
+
+<h1 class="qa-page-title">Report Comparison</h1>
+<p class="qa-page-sub">Select two runs to see new, fixed, remaining, and regression bugs.</p>
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <div class="qa-alert qa-alert--error">@_error</div>
+}
+
+<div class="qa-toolbar">
+    <div class="qa-field">
+        <label>Report A</label>
+        <select @bind="_left">
+            <option value="">Select…</option>
+            @foreach (var r in _all)
+            {
+                <option value="@r.Id">@r.Date @r.Time — @r.Module (@r.OverallResult)</option>
+            }
+        </select>
+    </div>
+    <div class="qa-field">
+        <label>Report B</label>
+        <select @bind="_right">
+            <option value="">Select…</option>
+            @foreach (var r in _all)
+            {
+                <option value="@r.Id">@r.Date @r.Time — @r.Module (@r.OverallResult)</option>
+            }
+        </select>
+    </div>
+    <button class="qa-btn qa-btn--primary" @onclick="RunCompare" disabled="@(string.IsNullOrEmpty(_left) || string.IsNullOrEmpty(_right))">Compare</button>
+</div>
+
+@if (_result != null)
+{
+    <p class="text-muted">Older: <code>@_result.LeftId</code> → Newer: <code>@_result.RightId</code></p>
+    <div class="qa-grid-2">
+        @BugPanel("New Bugs", _result.NewBugs, "qa-badge--fail")
+        @BugPanel("Fixed Bugs", _result.FixedBugs, "qa-badge--pass")
+        @BugPanel("Remaining Bugs", _result.RemainingBugs, "qa-badge--warn")
+        @BugPanel("Regression Bugs", _result.RegressionBugs, "qa-badge--critical")
+    </div>
+}
+
+@code {
+    private List<ReportSummaryDto> _all = new();
+    private string _left = "";
+    private string _right = "";
+    private CompareResultDto? _result;
+    private string? _error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            _all = await Api.GetReportsAsync() ?? new();
+            var uri = Nav.ToAbsoluteUri(Nav.Uri);
+            _left = GetQuery(uri.Query, "left") ?? _left;
+            _right = GetQuery(uri.Query, "right") ?? _right;
+            if (!string.IsNullOrEmpty(_left) && !string.IsNullOrEmpty(_right))
+                await RunCompare();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task RunCompare()
+    {
+        _error = null;
+        _result = null;
+        try
+        {
+            _result = await Api.CompareAsync(_left, _right);
+            if (_result == null) _error = "Comparison failed — check both report ids.";
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private static string? GetQuery(string query, string key)
+    {
+        if (string.IsNullOrEmpty(query)) return null;
+        var q = query.TrimStart('?');
+        foreach (var part in q.Split('&', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var kv = part.Split('=', 2);
+            if (kv.Length == 2 && kv[0].Equals(key, StringComparison.OrdinalIgnoreCase))
+                return Uri.UnescapeDataString(kv[1]);
+        }
+        return null;
+    }
+
+    private RenderFragment BugPanel(string title, List<BugDto> bugs, string badge) => __builder =>
+    {
+        <div class="qa-card">
+            <div class="qa-card__title">@title <span class="qa-badge @badge">@bugs.Count</span></div>
+            @if (bugs.Count == 0)
+            {
+                <p class="text-muted mb-0">None</p>
+            }
+            else
+            {
+                <ul class="mb-0 ps-3">
+                    @foreach (var b in bugs)
+                    {
+                        <li class="mb-2">
+                            <strong>@b.BugId</strong> — @b.IssueSummary
+                            <div class="small text-muted">@b.Severity · @b.Module</div>
+                        </li>
+                    }
+                </ul>
+            }
+        </div>
+    };
+}

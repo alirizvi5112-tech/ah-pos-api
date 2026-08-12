@@ -1,0 +1,236 @@
+/* Product listing — McDonald's kiosk layout */
+
+.kiosk-products-main {
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 2rem 2.5rem 1.5rem;
+}
+
+.kiosk-products-main__header {
+    margin-bottom: 1.5rem;
+}
+
+.kiosk-products-main__title {
+    font-size: clamp(1.75rem, 3vw, 2.25rem);
+    font-weight: 700;
+    color: var(--menu-text);
+    margin-bottom: 0.35rem;
+    letter-spacing: -0.01em;
+}
+
+.kiosk-products-main__subtitle {
+    font-size: 1rem;
+    color: var(--menu-text-muted);
+    margin-bottom: 1.25rem;
+}
+
+/* Filter pills */
+.kiosk-filter-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+}
+
+.kiosk-filter-pill {
+    min-height: 44px;
+    padding: 0.5rem 1.5rem;
+    background: #fff;
+    border: 1.5px solid var(--menu-border);
+    border-radius: 50px;
+    font-family: var(--menu-font);
+    font-size: 0.95rem;
+    font-weight: 500;
+    color: var(--menu-text);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background 0.12s, border-color 0.12s;
+}
+
+.kiosk-filter-pill.is-active {
+    background: #ebebeb;
+    border-color: #999;
+    font-weight: 600;
+}
+
+.kiosk-filter-pill:active {
+    background: #e0e0e0;
+}
+
+/* Product grid — 3 columns */
+.kiosk-product-grid {
+    --bs-gutter-x: 1.25rem;
+    --bs-gutter-y: 1.25rem;
+}
+
+/* Product card */
+.kiosk-product-card {
+    border: 1px solid var(--menu-border);
+    border-radius: 4px;
+    background: #fff;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+    transition: box-shadow 0.15s;
+}
+
+.kiosk-product-card.is-sold-out {
+    opacity: 0.55;
+    pointer-events: none;
+}
+
+.kiosk-product-card__badge {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 3;
+    background: var(--menu-yellow);
+    color: var(--menu-text);
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 0.35rem 1.25rem 0.35rem 0.75rem;
+    transform: rotate(-45deg) translate(-28%, -50%);
+    transform-origin: top left;
+    letter-spacing: 0.05em;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.kiosk-product-card__sold-out {
+    position: absolute;
+    top: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 4;
+    background: rgba(255, 255, 255, 0.95);
+    border: 1px solid var(--menu-border);
+    padding: 0.35rem 1.25rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--menu-text-muted);
+    white-space: nowrap;
+}
+
+.kiosk-product-card__image-area {
+    position: relative;
+    padding: 1.25rem 1rem 0.5rem;
+    min-height: 180px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.kiosk-product-card__image-area:active {
+    opacity: 0.9;
+}
+
+.kiosk-product-card__large-img {
+    max-width: 100%;
+    max-height: 160px;
+    object-fit: contain;
+}
+
+.kiosk-product-card__thumb {
+    position: absolute;
+    bottom: 8px;
+    right: 12px;
+    width: 48px;
+    height: 48px;
+    border: 1px solid var(--menu-border);
+    border-radius: 4px;
+    background: #fff;
+    object-fit: cover;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.kiosk-product-card__body {
+    padding: 0.75rem 1rem 1rem;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.kiosk-product-card__name {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: var(--menu-text);
+    line-height: 1.3;
+    margin-bottom: 0.35rem;
+    min-height: 2.6em;
+    cursor: pointer;
+}
+
+.kiosk-product-card__price {
+    font-size: 0.9rem;
+    color: var(--menu-text-muted);
+    margin-bottom: 0.75rem;
+}
+
+.kiosk-product-card__add-btn {
+    width: 100%;
+    min-height: 48px;
+    margin-top: auto;
+    padding: 0.625rem 1rem;
+    background: var(--menu-yellow);
+    border: none;
+    border-radius: 4px;
+    font-family: var(--menu-font);
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--menu-text);
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background 0.12s, transform 0.1s;
+}
+
+.kiosk-product-card__add-btn:active {
+    background: #e6a800;
+    transform: scale(0.98);
+}
+
+.kiosk-product-card__add-btn:disabled {
+    background: #e0e0e0;
+    color: #999;
+    cursor: not-allowed;
+}
+
+/* Loading & empty states */
+.kiosk-products-loading,
+.kiosk-products-empty,
+.kiosk-products-error {
+    text-align: center;
+    padding: 4rem 2rem;
+    color: var(--menu-text-muted);
+}
+
+.kiosk-products-loading .spinner-border {
+    width: 3rem;
+    height: 3rem;
+    color: var(--menu-yellow);
+}
+
+.kiosk-products-error {
+    color: #c1121f;
+}
+
+@media (max-width: 992px) {
+    .kiosk-product-grid > .col-lg-4 {
+        flex: 0 0 50%;
+        max-width: 50%;
+    }
+}
+
+@media (max-width: 576px) {
+    .kiosk-products-main {
+        padding: 1.25rem;
+    }
+
+    .kiosk-product-grid > .col-lg-4 {
+        flex: 0 0 100%;
+        max-width: 100%;
+    }
+}

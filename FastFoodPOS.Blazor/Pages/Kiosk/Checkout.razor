@@ -1,0 +1,105 @@
+@page "/checkout"
+@using FastFoodPOS.Blazor.Services
+@inject CartState Cart
+@inject KioskSession Session
+@inject NavigationManager Nav
+@inject MediaUrl Media
+
+<div class="kiosk-body kiosk-checkout-page" data-kiosk-page="checkout">
+    <header class="kiosk-checkout-header">
+        <button type="button" class="kiosk-checkout-header__back" @onclick='() => Nav.NavigateTo("/cart")' aria-label="Back to cart">
+            <i class="bi bi-arrow-left"></i>
+        </button>
+        <h1 class="kiosk-checkout-header__title">Checkout</h1>
+        <div style="width:56px"></div>
+    </header>
+
+    @if (!Cart.Items.Any())
+    {
+        <main class="kiosk-checkout-scroll">
+            <p class="text-center text-muted py-5">No items in your order.</p>
+        </main>
+    }
+    else
+    {
+        <main class="kiosk-checkout-scroll">
+            <section class="kiosk-checkout-section">
+                <div class="kiosk-checkout-section__head">
+                    <h2 class="kiosk-checkout-section__title">Order Summary</h2>
+                    <button type="button" class="kiosk-checkout-add-more" @onclick='() => Nav.NavigateTo("/categories")'>
+                        <i class="bi bi-plus-lg"></i> Add More Item
+                    </button>
+                </div>
+
+                <div>
+                    @foreach (var item in Cart.Items)
+                    {
+                        <div class="kiosk-checkout-item">
+                            <img class="kiosk-checkout-item__img"
+                                 src="@Media.Resolve(item.Image)"
+                                 alt="" />
+                            <div class="kiosk-checkout-item__info">
+                                <p class="kiosk-checkout-item__name">@item.Name</p>
+                                <p class="kiosk-checkout-item__qty">Qty: @item.Quantity · @item.Size</p>
+                            </div>
+                            <span class="kiosk-checkout-item__price">@Format(item.UnitPrice * item.Quantity)</span>
+                        </div>
+                    }
+                </div>
+
+                <div class="kiosk-checkout-totals">
+                    <div class="kiosk-checkout-totals__row">
+                        <span>Subtotal</span>
+                        <span>@Format(Cart.Subtotal)</span>
+                    </div>
+                    <div class="kiosk-checkout-totals__row">
+                        <span>GST (15%)</span>
+                        <span>@Format(Cart.Tax)</span>
+                    </div>
+                    <div class="kiosk-checkout-totals__grand">
+                        <span>Total</span>
+                        <span>@Format(Cart.Total)</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="kiosk-checkout-section">
+                <h2 class="kiosk-checkout-section__title">Payment Method</h2>
+                <div class="kiosk-payment-grid kiosk-payment-grid--single">
+                    <div class="kiosk-payment-option">
+                        <input type="radio" name="payment" id="pay-cash" value="cash" checked />
+                        <label for="pay-cash">
+                            <i class="bi bi-cash-stack"></i>
+                            Cash
+                        </label>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <footer class="kiosk-checkout-footer">
+            <button type="button" class="kiosk-checkout-place-btn" @onclick="PlaceOrder">
+                <i class="bi bi-check-circle me-2"></i>
+                Place Order
+            </button>
+        </footer>
+    }
+</div>
+
+@code {
+    protected override async Task OnInitializedAsync()
+    {
+        await Cart.LoadAsync();
+        if (!Cart.Items.Any()) Nav.NavigateTo("/cart");
+    }
+
+    private async Task PlaceOrder()
+    {
+        var orderType = await Session.GetAsync("kiosk_order_type") ?? "dine-in";
+        await Session.SetAsync("kiosk_checkout_payment", "cash");
+        await Session.SetAsync("kiosk_checkout_order_type", orderType);
+        Nav.NavigateTo("/customer-details");
+    }
+
+    private static string Format(decimal n) => "Rs. " + n.ToString("N2");
+}

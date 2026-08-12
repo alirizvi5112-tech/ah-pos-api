@@ -1,0 +1,196 @@
+@page "/order-success"
+@using FastFoodPOS.Blazor.Models
+@using FastFoodPOS.Blazor.Services
+@inject KioskSession Session
+@inject NavigationManager Nav
+@implements IDisposable
+
+<div class="kiosk-body kiosk-receipt-page" data-kiosk-page="order-success">
+    @if (_order == null)
+    {
+        <div class="kiosk-receipt-scroll">
+            <p class="text-center text-muted py-5">No receipt found.</p>
+        </div>
+    }
+    else
+    {
+        <div class="kiosk-receipt-scroll">
+            @if (!string.IsNullOrEmpty(_bannerSuccess))
+            {
+                <p class="kiosk-receipt-banner-note kiosk-receipt-banner-note--success" role="status">@_bannerSuccess</p>
+            }
+            @if (!string.IsNullOrEmpty(_bannerError))
+            {
+                <p class="kiosk-receipt-banner-note kiosk-receipt-banner-note--error" role="alert">@_bannerError</p>
+            }
+            else if (!string.IsNullOrEmpty(_message))
+            {
+                <p class="kiosk-receipt-banner-note">@_message</p>
+            }
+
+            <article class="kiosk-email-receipt">
+                <header class="kiosk-email-receipt__header">
+                    <div class="kiosk-email-receipt__logo" aria-hidden="true">M</div>
+                    <div class="kiosk-email-receipt__brand">FastFood POS System</div>
+                </header>
+
+                <div class="kiosk-email-receipt__body">
+                    <p class="kiosk-email-receipt__hi">Hi @_greetingName,</p>
+                    <p class="kiosk-email-receipt__thanks">Thank you for your order.</p>
+
+                    <div class="kiosk-email-receipt__meta-box">
+                        <div class="kiosk-email-receipt__meta-label">Order Number</div>
+                        <div class="kiosk-email-receipt__meta-value">@_order.OrderNumber</div>
+                        <div class="kiosk-email-receipt__meta-label kiosk-email-receipt__meta-label--spaced">Date and Time</div>
+                        <div class="kiosk-email-receipt__meta-date">@FormatDate(_order.CreatedDate)</div>
+                    </div>
+
+                    <div class="kiosk-email-receipt__items-title">Order Items</div>
+                    <table class="kiosk-email-receipt__table">
+                        <thead>
+                            <tr>
+                                <th class="text-start">Product</th>
+                                <th class="text-center">Qty</th>
+                                <th class="text-end">Price</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (_order.Items != null && _order.Items.Any())
+                            {
+                                @foreach (var item in _order.Items)
+                                {
+                                    <tr>
+                                        <td>@(item.ProductName ?? ("Product #" + item.ProductId))</td>
+                                        <td class="text-center">@item.Quantity</td>
+                                        <td class="text-end">@Format(item.Price * item.Quantity)</td>
+                                    </tr>
+                                }
+                            }
+                            else
+                            {
+                                <tr>
+                                    <td colspan="3" class="text-muted">Items unavailable</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+
+                    <div class="kiosk-email-receipt__totals">
+                        <div class="kiosk-email-receipt__total-row">
+                            <span>Subtotal</span>
+                            <span>@Format(_order.Subtotal)</span>
+                        </div>
+                        <div class="kiosk-email-receipt__total-row">
+                            <span>GST (15%)</span>
+                            <span>@Format(_order.GstAmount)</span>
+                        </div>
+                        <div class="kiosk-email-receipt__total-row kiosk-email-receipt__total-row--grand">
+                            <span>Total Amount</span>
+                            <span>@Format(_order.TotalAmount)</span>
+                        </div>
+                    </div>
+
+                    <div class="kiosk-email-receipt__payment">
+                        <div>Order Type: <strong>@FormatType(_order.OrderType)</strong></div>
+                        <div>Payment: <strong>@((_order.PaymentMethod ?? "cash").ToUpperInvariant())</strong></div>
+                    </div>
+
+                    <p class="kiosk-email-receipt__footer-msg">Thank you for visiting us.</p>
+                </div>
+            </article>
+        </div>
+
+        <footer class="kiosk-receipt-footer">
+            <button type="button" class="kiosk-receipt-new-order" @onclick="NewOrder">
+                Start New Order
+            </button>
+            <p class="kiosk-receipt-countdown">
+                Returning to welcome in <span>@_seconds</span>s
+            </p>
+        </footer>
+    }
+</div>
+
+@code {
+    private OrderResponse? _order;
+    private string _message = "";
+    private string? _bannerSuccess;
+    private string? _bannerError;
+    private string _greetingName = "Guest";
+    private int _seconds = 30;
+    private System.Threading.Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var json = await Session.GetAsync("kiosk_last_order");
+        if (string.IsNullOrEmpty(json))
+        {
+            Nav.NavigateTo("/welcome");
+            return;
+        }
+
+        _order = System.Text.Json.JsonSerializer.Deserialize<OrderResponse>(json, JsonOpts.Default);
+        if (_order == null)
+        {
+            Nav.NavigateTo("/welcome");
+            return;
+        }
+
+        _greetingName = string.IsNullOrWhiteSpace(_order.CustomerName) ? "Guest" : _order.CustomerName.Trim();
+
+        if (string.Equals(_order.PaymentMethod, "cash", StringComparison.OrdinalIgnoreCase))
+            _message = "Please proceed to the counter to pay with cash.";
+
+        // Email is sent automatically at Confirm Order — only show status here (no separate email form).
+        if (!string.IsNullOrWhiteSpace(_order.CustomerEmail))
+        {
+            if (_order.EmailSent)
+            {
+                _bannerSuccess = $"A receipt has been emailed to {_order.CustomerEmail}.";
+            }
+            else
+            {
+                // Prefer a short kiosk-facing message; keep API detail for support/logs.
+                _bannerError = "We could not deliver the receipt email. Please ask staff for a printed copy.";
+                if (!string.IsNullOrWhiteSpace(_order.EmailError) &&
+                    _order.EmailError.Contains("not configured", StringComparison.OrdinalIgnoreCase))
+                {
+                    _bannerError =
+                        "Receipt email could not be sent because the email server is not configured. Please ask staff for a printed copy.";
+                }
+            }
+        }
+
+        _timer = new System.Threading.Timer(async _ =>
+        {
+            _seconds--;
+            if (_seconds <= 0)
+                await InvokeAsync(async () => await NewOrder());
+            else
+                await InvokeAsync(StateHasChanged);
+        }, null, 1000, 1000);
+    }
+
+    private async Task NewOrder()
+    {
+        _timer?.Dispose();
+        await Session.RemoveAsync("kiosk_last_order");
+        Nav.NavigateTo("/welcome");
+    }
+
+    private static string Format(decimal n) => "Rs. " + n.ToString("N2");
+
+    private static string FormatType(string? t) =>
+        string.Equals(t, "takeaway", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(t, "take-away", StringComparison.OrdinalIgnoreCase)
+            ? "Take Away"
+            : "Dine In";
+
+    private static string FormatDate(DateTime dt)
+    {
+        var local = dt.Kind == DateTimeKind.Utc ? dt.ToLocalTime() : dt;
+        return local.ToString("dd MMM yyyy, hh:mm tt");
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}

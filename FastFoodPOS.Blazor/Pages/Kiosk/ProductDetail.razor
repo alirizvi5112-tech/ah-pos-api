@@ -1,0 +1,215 @@
+@page "/product/{ProductId:int}"
+@using FastFoodPOS.Blazor.Models
+@using FastFoodPOS.Blazor.Services
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject CartState Cart
+@inject KioskSession Session
+@inject MediaUrl Media
+
+<div class="kiosk-body kiosk-menu-page" data-kiosk-page="product-detail">
+    <div class="kiosk-menu-page__body">
+        <aside class="kiosk-sidebar">
+            <div class="kiosk-sidebar__logo">
+                <div class="kiosk-sidebar__logo-mark" aria-hidden="true"><span>M</span></div>
+            </div>
+            <ul class="kiosk-sidebar__nav">
+                <li class="kiosk-sidebar__item">
+                    <button type="button" class="kiosk-sidebar__link" @onclick='() => Nav.NavigateTo("/categories")'>
+                        <i class="bi bi-house-door-fill"></i>
+                        <span>Home</span>
+                    </button>
+                </li>
+                @foreach (var cat in _categories)
+                {
+                    <li class="kiosk-sidebar__item">
+                        <button type="button"
+                                class="kiosk-sidebar__link @(cat.Id == _activeCategoryId ? "is-active" : "")"
+                                @onclick="() => SwitchCategory(cat)">
+                            <i class="bi @KioskCatalog.IconFor(cat.Name)"></i>
+                            <span>@cat.Name</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        </aside>
+
+        <main class="kiosk-detail-main">
+            @if (_loading)
+            {
+                <div class="kiosk-detail-loading">
+                    <div class="spinner-border" role="status"></div>
+                    <p class="mt-3">Loading product…</p>
+                </div>
+            }
+            else if (_product == null)
+            {
+                <div class="kiosk-detail-empty">
+                    <div class="kiosk-state-icon kiosk-state-icon--error"><i class="bi bi-exclamation-triangle"></i></div>
+                    <p class="fw-semibold mb-1">Product not found</p>
+                    <p class="text-muted mb-3">This item may have been removed from the menu.</p>
+                    <button type="button" class="kiosk-detail-btn-back" @onclick='() => Nav.NavigateTo("/categories")'>
+                        Back to Menu
+                    </button>
+                </div>
+            }
+            else
+            {
+                <header class="kiosk-detail-main__toolbar">
+                    <button type="button" class="kiosk-detail-main__back" @onclick="GoBack">
+                        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+                        <span>Back</span>
+                    </button>
+                    @if (!string.IsNullOrWhiteSpace(_categoryName))
+                    {
+                        <button type="button" class="kiosk-detail-main__crumb" @onclick="GoBack">
+                            @_categoryName
+                        </button>
+                    }
+                </header>
+
+                <div class="kiosk-detail-layout">
+                    <section class="kiosk-detail-hero-panel" aria-label="Product image">
+                        <div class="kiosk-detail-hero-panel__frame">
+                            <img class="kiosk-detail-hero-panel__img"
+                                 src="@Media.ProductImage(_product.LargeImage, _product.SmallImage)"
+                                 alt="@_product.Name" />
+                        </div>
+                    </section>
+
+                    <section class="kiosk-detail-info-panel" aria-label="Product details">
+                        <p class="kiosk-detail-info-panel__eyebrow">@_categoryName</p>
+                        <h1 class="kiosk-detail-info-panel__name">@_product.Name</h1>
+                        @if (!string.IsNullOrWhiteSpace(_product.Description))
+                        {
+                            <p class="kiosk-detail-info-panel__desc">@_product.Description</p>
+                        }
+                        <p class="kiosk-detail-info-panel__price">@Format(_product.Price)</p>
+
+                        <div class="kiosk-detail-section kiosk-detail-section--qty">
+                            <h2 class="kiosk-detail-section__title">Quantity</h2>
+                            <div class="kiosk-detail-qty" role="group" aria-label="Quantity">
+                                <button type="button"
+                                        class="kiosk-detail-qty__btn"
+                                        aria-label="Decrease quantity"
+                                        disabled="@(_qty <= 1)"
+                                        @onclick="() => _qty = Math.Max(1, _qty - 1)">−</button>
+                                <span class="kiosk-detail-qty__value" aria-live="polite">@_qty</span>
+                                <button type="button"
+                                        class="kiosk-detail-qty__btn"
+                                        aria-label="Increase quantity"
+                                        @onclick="() => _qty++">+</button>
+                            </div>
+                        </div>
+
+                        <div class="kiosk-detail-actions">
+                            <button type="button" class="kiosk-detail-btn-back" @onclick="GoBack">
+                                Cancel
+                            </button>
+                            <button type="button" class="kiosk-detail-btn-add" @onclick="AddToCart">
+                                Add to Order · @Format(_product.Price * _qty)
+                            </button>
+                        </div>
+                    </section>
+                </div>
+            }
+        </main>
+    </div>
+
+    <footer class="kiosk-bottom-bar">
+        <div class="kiosk-bottom-bar__total">
+            <div class="kiosk-bottom-bar__logo" aria-hidden="true"><span>M</span></div>
+            <span class="kiosk-bottom-bar__amount">@Format(Cart.Total)</span>
+        </div>
+        <div class="kiosk-bottom-bar__actions">
+            <button type="button" class="kiosk-bottom-bar__btn" @onclick="StartOver">Start Over</button>
+            <button type="button" class="kiosk-bottom-bar__btn" @onclick='() => Nav.NavigateTo("/cart")'>
+                <i class="bi bi-cart3"></i> View Cart
+            </button>
+        </div>
+        <button type="button" class="kiosk-bottom-bar__qr" aria-label="Scan QR code">
+            <i class="bi bi-qr-code-scan"></i>
+            <span>Have a code? Scan or tap here</span>
+        </button>
+    </footer>
+</div>
+
+@code {
+    [Parameter] public int ProductId { get; set; }
+
+    private ProductDto? _product;
+    private List<CategoryDto> _categories = new();
+    private string _categoryName = "";
+    private int _activeCategoryId;
+    private bool _loading = true;
+    private int _qty = 1;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _loading = true;
+        _qty = 1;
+        await Cart.LoadAsync();
+        try
+        {
+            if (!_categories.Any())
+                _categories = await Api.GetCategoriesAsync() ?? new();
+
+            _product = await Api.GetProductAsync(ProductId);
+            if (_product != null)
+            {
+                _activeCategoryId = _product.CategoryId;
+                var cat = _categories.FirstOrDefault(c => c.Id == _product.CategoryId);
+                _categoryName = cat?.Name ?? "";
+            }
+            else
+            {
+                _activeCategoryId = 0;
+                _categoryName = "";
+            }
+        }
+        catch
+        {
+            _product = null;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task AddToCart()
+    {
+        if (_product == null) return;
+        await Cart.AddAsync(new CartItem
+        {
+            ProductId = _product.Id,
+            Name = _product.Name,
+            Image = _product.LargeImage ?? _product.SmallImage,
+            Quantity = _qty,
+            UnitPrice = _product.Price,
+            Size = "regular"
+        });
+        Nav.NavigateTo($"/products/{_product.CategoryId}");
+    }
+
+    private void GoBack()
+    {
+        if (_product != null) Nav.NavigateTo($"/products/{_product.CategoryId}");
+        else Nav.NavigateTo("/categories");
+    }
+
+    private async Task SwitchCategory(CategoryDto cat)
+    {
+        await Session.SetAsync("kiosk_selected_category",
+            System.Text.Json.JsonSerializer.Serialize(new { id = cat.Id, name = cat.Name }));
+        Nav.NavigateTo($"/products/{cat.Id}");
+    }
+
+    private async Task StartOver()
+    {
+        await Cart.ClearAsync();
+        Nav.NavigateTo("/welcome");
+    }
+
+    private static string Format(decimal n) => "Rs. " + n.ToString("N2");
+}

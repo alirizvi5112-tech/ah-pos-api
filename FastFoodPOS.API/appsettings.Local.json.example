@@ -1,0 +1,12 @@
+{
+  "Smtp": {
+    "Host": "smtp.gmail.com",
+    "Port": "587",
+    "Username": "your-account@gmail.com",
+    "Password": "your-16-char-app-password",
+    "FromEmail": "your-account@gmail.com",
+    "FromName": "FastFood POS",
+    "UseSsl": "true",
+    "TimeoutSeconds": "30"
+  }
+}

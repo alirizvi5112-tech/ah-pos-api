@@ -1,0 +1,109 @@
+/* FastFood POS Kiosk - Global Styles */
+
+:root {
+    --kiosk-primary: #da291c;
+    --kiosk-primary-dark: #c1121f;
+    --kiosk-secondary: #ffbc0d;
+    --kiosk-accent: #ffbc0d;
+    --kiosk-success: #2a9d8f;
+    --kiosk-bg: #ffffff;
+    --kiosk-surface: #f8f9fa;
+    --kiosk-text: #212529;
+    --kiosk-text-muted: #6c757d;
+    --kiosk-border: #dee2e6;
+    --kiosk-radius: 16px;
+    --kiosk-font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--kiosk-font);
+    color: var(--kiosk-text);
+    background-color: var(--kiosk-bg);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.kiosk-text-muted {
+    color: var(--kiosk-text-muted) !important;
+}
+
+.kiosk-title {
+    font-size: 2.5rem;
+    font-weight: 700;
+    color: var(--kiosk-text);
+}
+
+.kiosk-subtitle {
+    font-size: 1.25rem;
+    color: var(--kiosk-text-muted);
+}
+
+.kiosk-header-title {
+    font-size: 1.5rem;
+    font-weight: 600;
+}
+
+.btn-primary {
+    background-color: var(--kiosk-primary);
+    border-color: var(--kiosk-primary);
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+    background-color: var(--kiosk-primary-dark);
+    border-color: var(--kiosk-primary-dark);
+}
+
+.btn-outline-primary {
+    color: var(--kiosk-primary);
+    border-color: var(--kiosk-primary);
+}
+
+.btn-outline-primary:hover,
+.btn-check:checked + .btn-outline-primary {
+    background-color: var(--kiosk-primary);
+    border-color: var(--kiosk-primary);
+    color: #fff;
+}
+
+.kiosk-section {
+    margin-bottom: 2rem;
+}
+
+.kiosk-section-title {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+}
+
+.kiosk-order-summary {
+    background: var(--kiosk-surface);
+    border-radius: var(--kiosk-radius);
+    padding: 1.5rem;
+    margin-top: 1rem;
+}
+
+.kiosk-total-row {
+    font-size: 1.25rem;
+    font-weight: 700;
+    padding-top: 0.75rem;
+    border-top: 2px solid var(--kiosk-border);
+    margin-top: 0.5rem;
+}
+
+.kiosk-success-icon {
+    font-size: 6rem;
+    color: var(--kiosk-success);
+}
+
+.kiosk-order-number {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--kiosk-primary);
+}

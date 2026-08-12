@@ -1,0 +1,467 @@
+/* ── FastFood Kiosk — UI polish & consistent icons ── */
+
+:root {
+    --kiosk-brand-red: #da291c;
+    --kiosk-brand-yellow: #ffbc0d;
+    --kiosk-brand-yellow-dark: #e6a800;
+    --kiosk-shadow-sm: 0 2px 8px rgba(41, 41, 41, 0.06);
+    --kiosk-shadow-md: 0 8px 24px rgba(41, 41, 41, 0.1);
+    --kiosk-shadow-lg: 0 16px 40px rgba(41, 41, 41, 0.12);
+    --kiosk-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --kiosk-icon-sm: 1rem;
+    --kiosk-icon-md: 1.25rem;
+    --kiosk-icon-lg: 1.5rem;
+    --kiosk-icon-xl: 2rem;
+}
+
+/* ── Unified icon sizing ── */
+.kiosk-icon,
+.kiosk-sidebar__link > .bi,
+.kiosk-cart-page__back > .bi,
+.kiosk-cart-page__clear > .bi,
+.kiosk-checkout-header__back > .bi,
+.kiosk-bottom-bar__qr > .bi {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.5em;
+    height: 1.5em;
+    font-size: var(--kiosk-icon-md);
+    line-height: 1;
+    flex-shrink: 0;
+}
+
+.kiosk-icon-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+    background: rgba(255, 188, 13, 0.14);
+    color: var(--menu-text, #292929);
+    flex-shrink: 0;
+}
+
+.kiosk-icon-box .bi,
+.kiosk-icon-box > .bi {
+    font-size: var(--kiosk-icon-lg);
+    width: 1em;
+    height: 1em;
+    line-height: 1;
+}
+
+.kiosk-icon-box--lg {
+    width: 56px;
+    height: 56px;
+    border-radius: 14px;
+}
+
+.kiosk-icon-box--lg .bi {
+    font-size: var(--kiosk-icon-xl);
+}
+
+.kiosk-state-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 80px;
+    height: 80px;
+    margin: 0 auto 1rem;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #fff9e6 0%, #fff3cc 100%);
+    color: var(--kiosk-brand-yellow-dark);
+    font-size: 2.25rem;
+    line-height: 1;
+    box-shadow: var(--kiosk-shadow-sm);
+}
+
+.kiosk-state-icon--error {
+    background: linear-gradient(135deg, #fff0f0 0%, #ffe0e0 100%);
+    color: #c1121f;
+}
+
+.kiosk-state-icon--success {
+    background: linear-gradient(135deg, #e8f8f5 0%, #d1f2eb 100%);
+    color: #2a9d8f;
+}
+
+/* Payment & option icons — equal visual weight */
+.kiosk-payment-option label .bi {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 48px;
+    height: 48px;
+    font-size: var(--kiosk-icon-xl);
+    line-height: 1;
+    border-radius: 12px;
+    background: #f7f7f7;
+    color: #6f6f6f;
+    transition: background 0.2s var(--kiosk-ease), color 0.2s var(--kiosk-ease), transform 0.2s var(--kiosk-ease);
+}
+
+.kiosk-payment-option input:checked + label .bi {
+    background: rgba(255, 188, 13, 0.25);
+    color: #292929;
+    transform: scale(1.05);
+}
+
+/* ── Entrance animations ── */
+@keyframes kiosk-fade-up {
+    from {
+        opacity: 0;
+        transform: translateY(16px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes kiosk-scale-in {
+    from {
+        opacity: 0;
+        transform: scale(0.92);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
+}
+
+/* Shadow-only pulse — avoid transform scale so touch hit-targets stay stable */
+@keyframes kiosk-pulse-soft {
+    0%, 100% { box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35); }
+    50% { box-shadow: 0 8px 36px rgba(255, 188, 13, 0.55); }
+}
+
+.kiosk-animate-in {
+    animation: kiosk-fade-up 0.45s var(--kiosk-ease) both;
+}
+
+.kiosk-animate-scale {
+    animation: kiosk-scale-in 0.4s var(--kiosk-ease) both;
+}
+
+/* ── Interactive cards ── */
+.kiosk-category-card-btn .card {
+    box-shadow: var(--kiosk-shadow-sm);
+    transition: transform 0.25s var(--kiosk-ease), box-shadow 0.25s var(--kiosk-ease);
+}
+
+.kiosk-category-card-btn:hover .card,
+.kiosk-category-card-btn:focus-visible .card {
+    transform: translateY(-4px);
+    box-shadow: var(--kiosk-shadow-md);
+}
+
+.kiosk-category-card-btn:active .card {
+    transform: translateY(-1px) scale(0.99);
+}
+
+.kiosk-product-card {
+    box-shadow: var(--kiosk-shadow-sm);
+    transition: transform 0.25s var(--kiosk-ease), box-shadow 0.25s var(--kiosk-ease);
+    cursor: pointer;
+}
+
+.kiosk-product-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--kiosk-shadow-md);
+}
+
+.kiosk-product-card:active {
+    transform: translateY(-1px) scale(0.99);
+}
+
+.kiosk-product-card__image-area {
+    background: linear-gradient(180deg, #fafafa 0%, #fff 100%);
+    border-radius: 4px 4px 0 0;
+    transition: background 0.25s;
+}
+
+.kiosk-product-card:hover .kiosk-product-card__image-area {
+    background: linear-gradient(180deg, #fff8e1 0%, #fff 100%);
+}
+
+.kiosk-product-card__add-btn {
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.08);
+}
+
+.kiosk-product-card__add-btn:hover {
+    background: var(--kiosk-brand-yellow);
+    filter: brightness(1.03);
+}
+
+.kiosk-product-card__add-btn.is-added {
+    background: #2a9d8f !important;
+    color: #fff !important;
+}
+
+/* ── Filter pills ── */
+.kiosk-filter-pill {
+    transition: all 0.2s var(--kiosk-ease);
+    box-shadow: var(--kiosk-shadow-sm);
+}
+
+.kiosk-filter-pill:hover {
+    border-color: #bbb;
+    transform: translateY(-1px);
+}
+
+.kiosk-filter-pill.is-active {
+    background: var(--kiosk-brand-yellow);
+    border-color: var(--kiosk-brand-yellow-dark);
+    color: #292929;
+    box-shadow: 0 2px 8px rgba(255, 188, 13, 0.35);
+}
+
+/* ── Sidebar ── */
+.kiosk-sidebar__link {
+    transition: all 0.2s var(--kiosk-ease);
+    border-radius: 0 8px 8px 0;
+    margin-right: 0.5rem;
+}
+
+.kiosk-sidebar__link:hover {
+    background: #fafafa;
+}
+
+.kiosk-sidebar__link.is-active {
+    background: linear-gradient(90deg, #fff8e1 0%, #f7f7f7 100%);
+    box-shadow: inset 0 0 0 1px rgba(255, 188, 13, 0.2);
+}
+
+.kiosk-sidebar__link.is-active i {
+    color: var(--kiosk-brand-red);
+}
+
+/* ── Bottom bar ── */
+.kiosk-bottom-bar {
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.06);
+}
+
+.kiosk-bottom-bar__btn {
+    transition: all 0.2s var(--kiosk-ease);
+    box-shadow: var(--kiosk-shadow-sm);
+}
+
+.kiosk-bottom-bar__btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+}
+
+.kiosk-bottom-bar__btn .bi {
+    font-size: var(--kiosk-icon-md);
+    line-height: 1;
+    width: 1.25em;
+    height: 1.25em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.kiosk-bottom-bar__btn:hover {
+    border-color: var(--kiosk-brand-yellow-dark);
+    background: #fffef5;
+    transform: translateY(-1px);
+}
+
+.kiosk-bottom-bar__btn:active {
+    transform: scale(0.98);
+}
+
+.kiosk-bottom-bar__qr {
+    transition: all 0.2s var(--kiosk-ease);
+    box-shadow: 0 2px 8px rgba(255, 188, 13, 0.4);
+}
+
+.kiosk-bottom-bar__qr:hover {
+    filter: brightness(1.05);
+    transform: scale(1.03);
+}
+
+.kiosk-bottom-bar__qr .bi {
+    font-size: var(--kiosk-icon-lg);
+}
+
+/* ── Welcome screen ── */
+.welcome-btn-start {
+    animation: kiosk-pulse-soft 2.5s ease-in-out infinite;
+    position: relative;
+    z-index: 1;
+}
+
+.welcome-btn-start:hover {
+    filter: brightness(1.05);
+}
+
+.welcome-order-type__title {
+    animation: kiosk-fade-up 0.55s var(--kiosk-ease) both;
+}
+
+.welcome-dining-cards {
+    animation: kiosk-fade-up 0.55s var(--kiosk-ease) 0.1s both;
+}
+
+.welcome-dining-card {
+    box-shadow: var(--kiosk-shadow-md);
+    transition: transform 0.25s var(--kiosk-ease), box-shadow 0.25s var(--kiosk-ease);
+}
+
+.welcome-dining-card:hover {
+    transform: translateY(-6px);
+    box-shadow: var(--kiosk-shadow-lg);
+}
+
+.welcome-dining-card:active {
+    transform: translateY(-2px) scale(0.98);
+}
+
+/* ── Cart & checkout ── */
+.kiosk-cart-item {
+    transition: transform 0.2s var(--kiosk-ease), box-shadow 0.2s var(--kiosk-ease);
+    box-shadow: var(--kiosk-shadow-sm);
+}
+
+.kiosk-cart-item:hover {
+    box-shadow: var(--kiosk-shadow-md);
+}
+
+.kiosk-cart-item__qty-btn,
+.kiosk-cart-item__remove,
+.kiosk-cart-page__back,
+.kiosk-cart-page__clear,
+.kiosk-checkout-header__back {
+    transition: all 0.15s var(--kiosk-ease);
+}
+
+.kiosk-cart-item__qty-btn:hover,
+.kiosk-cart-page__back:hover,
+.kiosk-checkout-header__back:hover {
+    background: #fff8e1;
+    border-color: var(--kiosk-brand-yellow-dark);
+}
+
+.kiosk-cart-summary__checkout,
+.kiosk-checkout-place-btn,
+.kiosk-receipt-new-order,
+.kiosk-cart-empty__btn,
+.kiosk-detail-btn-add {
+    transition: all 0.2s var(--kiosk-ease);
+    box-shadow: 0 4px 0 rgba(0, 0, 0, 0.1);
+}
+
+.kiosk-cart-summary__checkout:hover:not(:disabled),
+.kiosk-checkout-place-btn:hover:not(:disabled),
+.kiosk-receipt-new-order:hover,
+.kiosk-cart-empty__btn:hover,
+.kiosk-detail-btn-add:hover {
+    filter: brightness(1.04);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 0 rgba(0, 0, 0, 0.1);
+}
+
+.kiosk-cart-summary__checkout:active:not(:disabled),
+.kiosk-checkout-place-btn:active:not(:disabled),
+.kiosk-detail-btn-add:active {
+    transform: translateY(1px);
+    box-shadow: 0 2px 0 rgba(0, 0, 0, 0.1);
+}
+
+.kiosk-payment-option label {
+    transition: all 0.2s var(--kiosk-ease);
+    box-shadow: var(--kiosk-shadow-sm);
+}
+
+.kiosk-payment-option label:hover {
+    border-color: #bbb;
+    transform: translateY(-2px);
+    box-shadow: var(--kiosk-shadow-md);
+}
+
+.kiosk-payment-option input:checked + label {
+    border-color: var(--kiosk-brand-yellow-dark);
+    background: linear-gradient(180deg, #fffef5 0%, #fff9e6 100%);
+    box-shadow: 0 0 0 2px rgba(255, 188, 13, 0.35);
+}
+
+/* ── Product detail ── */
+.kiosk-size-option label,
+.kiosk-detail-qty__btn,
+.kiosk-detail-btn-back {
+    transition: all 0.2s var(--kiosk-ease);
+}
+
+.kiosk-size-option label:hover {
+    border-color: var(--kiosk-brand-yellow-dark);
+    background: #fffef5;
+}
+
+.kiosk-size-option input:checked + label {
+    border-color: var(--kiosk-brand-red);
+    background: linear-gradient(180deg, #fff8e1 0%, #fff 100%);
+    box-shadow: 0 0 0 2px rgba(255, 188, 13, 0.25);
+}
+
+.kiosk-detail-hero__img {
+    transition: transform 0.4s var(--kiosk-ease);
+}
+
+.kiosk-detail-hero:hover .kiosk-detail-hero__img {
+    transform: scale(1.03);
+}
+
+/* ── Receipt success ── */
+.kiosk-receipt-success__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 96px;
+    height: 96px;
+    font-size: 3rem;
+    line-height: 1;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #e8f8f5 0%, #d1f2eb 100%);
+    box-shadow: var(--kiosk-shadow-md);
+    animation: kiosk-scale-in 0.5s var(--kiosk-ease) both;
+}
+
+.kiosk-receipt-card {
+    box-shadow: var(--kiosk-shadow-md);
+    transition: box-shadow 0.25s;
+}
+
+.kiosk-menu-main__title,
+.kiosk-products-main__title {
+    animation: kiosk-fade-up 0.5s var(--kiosk-ease) both;
+}
+
+.kiosk-products-main__subtitle {
+    animation: kiosk-fade-up 0.5s var(--kiosk-ease) 0.08s both;
+}
+
+.kiosk-filter-pills {
+    animation: kiosk-fade-up 0.5s var(--kiosk-ease) 0.12s both;
+}
+@media (prefers-reduced-motion: reduce) {
+    .kiosk-animate-in,
+    .kiosk-animate-scale,
+    .welcome-btn-start,
+    .kiosk-receipt-success__icon {
+        animation: none;
+    }
+
+    .kiosk-category-card-btn .card,
+    .kiosk-product-card,
+    .welcome-dining-card,
+    .kiosk-filter-pill,
+    .kiosk-bottom-bar__btn {
+        transition: none;
+    }
+}

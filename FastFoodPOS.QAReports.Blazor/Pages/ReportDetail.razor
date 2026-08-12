@@ -1,0 +1,349 @@
+@page "/reports/{Id}"
+@inject QaApiClient Api
+
+<PageTitle>Report @_detail?.Summary.Module</PageTitle>
+
+@if (!string.IsNullOrEmpty(_error))
+{
+    <div class="qa-alert qa-alert--error">@_error</div>
+}
+else if (_detail == null)
+{
+    <div class="qa-empty">Loading report…</div>
+}
+else
+{
+    var s = _detail.Summary;
+
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+            <h1 class="qa-page-title mb-1">@s.Title</h1>
+            <p class="qa-page-sub mb-0">
+                <span class="qa-badge @TypeBadge(s.ReportType)">@s.ReportType</span>
+                <span class="ms-2">@s.Module</span>
+            </p>
+        </div>
+        <span class="qa-badge @BadgeClass(s.OverallResult)" style="font-size:.9rem;padding:.4rem .8rem">@s.OverallResult</span>
+    </div>
+
+    <div class="qa-meta-grid">
+        <div class="qa-meta"><div class="qa-meta__k">Execution Date</div><div class="qa-meta__v">@s.Date</div></div>
+        <div class="qa-meta"><div class="qa-meta__k">Execution Time</div><div class="qa-meta__v">@s.Time</div></div>
+        <div class="qa-meta"><div class="qa-meta__k">Report Type</div><div class="qa-meta__v">@s.ReportType</div></div>
+        <div class="qa-meta"><div class="qa-meta__k">Source File</div><div class="qa-meta__v">@(s.SourceFileName ?? s.FileName)</div></div>
+        <div class="qa-meta"><div class="qa-meta__k">Browser</div><div class="qa-meta__v">@(s.Browser ?? "—")</div></div>
+        <div class="qa-meta"><div class="qa-meta__k">App URL</div><div class="qa-meta__v">@(s.BaseUrl ?? "—")</div></div>
+        <div class="qa-meta"><div class="qa-meta__k">API URL</div><div class="qa-meta__v">@(s.ApiUrl ?? "—")</div></div>
+        <div class="qa-meta"><div class="qa-meta__k">Duration</div><div class="qa-meta__v">@(s.DurationSeconds.HasValue ? $"{s.DurationSeconds:0}s" : "—")</div></div>
+    </div>
+
+    <div class="qa-kpi-grid qa-section">
+        <div class="qa-kpi"><div class="qa-kpi__label">Total</div><div class="qa-kpi__value">@s.TotalTestCases</div></div>
+        <div class="qa-kpi qa-kpi--pass"><div class="qa-kpi__label">Passed</div><div class="qa-kpi__value">@s.Passed</div></div>
+        <div class="qa-kpi qa-kpi--fail"><div class="qa-kpi__label">Failed</div><div class="qa-kpi__value">@s.Failed</div></div>
+        <div class="qa-kpi"><div class="qa-kpi__label">Warnings</div><div class="qa-kpi__value">@s.Warnings</div></div>
+        <div class="qa-kpi"><div class="qa-kpi__label">Critical / High</div><div class="qa-kpi__value">@s.Critical / @s.High</div></div>
+        <div class="qa-kpi"><div class="qa-kpi__label">Med / Low</div><div class="qa-kpi__value">@s.Medium / @s.Low</div></div>
+    </div>
+
+    <div class="qa-actions qa-section">
+        <a class="qa-btn" href="/reports">← Back</a>
+        <a class="qa-btn qa-btn--primary" href="@Api.Absolute(s.JsonUrl)" target="_blank"><i class="bi bi-filetype-json"></i> Download JSON</a>
+        @if (!string.IsNullOrEmpty(_detail.TraceDownloadUrl))
+        {
+            <a class="qa-btn" href="@Api.Absolute(_detail.TraceDownloadUrl)" target="_blank"><i class="bi bi-download"></i> Download Trace</a>
+        }
+        <a class="qa-btn" href="@($"/compare?left={Uri.EscapeDataString(s.Id)}")">Compare…</a>
+    </div>
+
+    <div class="qa-card qa-section">
+        <div class="qa-card__title">Test Scenarios</div>
+        <div class="qa-scenario-list">
+            @foreach (var sc in _detail.Scenarios)
+            {
+                <div class="qa-scenario @(sc.Status == "PASS" ? "qa-scenario--pass" : "qa-scenario--fail")">
+                    <i class="bi @(sc.Status == "PASS" ? "bi-check-circle-fill" : "bi-x-circle-fill")"></i>
+                    <span>@sc.Name</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="qa-card qa-section">
+        <div class="qa-card__title">Test Cases</div>
+        <div class="table-responsive">
+            <table class="qa-table">
+                <thead>
+                    <tr><th>Test Case ID</th><th>Description</th><th>Status</th><th>Evidence</th><th>Notes</th></tr>
+                </thead>
+                <tbody>
+                @foreach (var tc in _detail.TestCases)
+                {
+                    <tr>
+                        <td><code>@tc.Id</code></td>
+                        <td>@tc.Description</td>
+                        <td><span class="qa-badge @(tc.Status == "PASS" ? "qa-badge--pass" : "qa-badge--fail")">@tc.Status</span></td>
+                        <td>
+                            @if (!string.IsNullOrEmpty(tc.Evidence))
+                            {
+                                <a class="qa-btn qa-btn--sm" href="@Api.Absolute(tc.Evidence)" target="_blank">View</a>
+                            }
+                            else { <span class="text-muted">—</span> }
+                        </td>
+                        <td class="text-muted" style="max-width:240px">@tc.Notes</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="qa-card qa-section">
+        <div class="qa-card__title">Bugs</div>
+        @if (_detail.Bugs.Count == 0)
+        {
+            <p class="text-muted mb-0">No failed tests detected in this run.</p>
+        }
+        else
+        {
+            <div class="table-responsive">
+                <table class="qa-table">
+                    <thead>
+                        <tr>
+                            <th>Bug ID</th><th>Severity</th><th>Module</th><th>Issue Summary</th>
+                            <th>Expected</th><th>Actual</th><th>Root Cause</th><th>Proposed Fix</th><th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var b in _detail.Bugs)
+                    {
+                        <tr>
+                            <td><code>@b.BugId</code></td>
+                            <td><span class="qa-badge @SevClass(b.Severity)">@b.Severity</span></td>
+                            <td>@b.Module</td>
+                            <td>@b.IssueSummary</td>
+                            <td style="max-width:160px">@b.ExpectedResult</td>
+                            <td style="max-width:180px">@b.ActualResult</td>
+                            <td style="max-width:160px">@b.RootCause</td>
+                            <td style="max-width:200px">
+                                @b.ProposedFix
+                                @if (b.Status == "Fixed")
+                                {
+                                    <div class="mt-1 small text-success">@b.WhatChanged</div>
+                                    @if (b.FilesChanged.Count > 0)
+                                    {
+                                        <div class="small text-muted">Files: @string.Join(", ", b.FilesChanged)</div>
+                                    }
+                                    @if (!string.IsNullOrEmpty(b.WhyFixWorks))
+                                    {
+                                        <div class="small">@b.WhyFixWorks</div>
+                                    }
+                                }
+                            </td>
+                            <td><span class="qa-badge @(b.Status == "Fixed" ? "qa-badge--fixed" : "qa-badge--open")">@b.Status</span></td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    @if (_detail.FixHistory.Count > 0)
+    {
+        <div class="qa-card qa-section">
+            <div class="qa-card__title">Fix History</div>
+            <div class="table-responsive">
+                <table class="qa-table">
+                    <thead>
+                        <tr><th>Issue Found</th><th>Fix Applied</th><th>Files Changed</th><th>Date Fixed</th><th>Verification</th><th>Reports</th></tr>
+                    </thead>
+                    <tbody>
+                    @foreach (var f in _detail.FixHistory)
+                    {
+                        <tr>
+                            <td>@f.IssueFound</td>
+                            <td>@f.FixApplied</td>
+                            <td>@string.Join(", ", f.FilesChanged)</td>
+                            <td>@(f.DateFixed?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "—")</td>
+                            <td><span class="qa-badge @BadgeClass(f.VerificationResult)">@f.VerificationResult</span></td>
+                            <td class="small">
+                                <a href="@($"/reports/{f.FoundInReportId}")">found</a>
+                                →
+                                <a href="@($"/reports/{f.FixedInReportId}")">fixed</a>
+                            </td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    }
+
+    <div class="qa-grid-2 qa-section">
+        <div class="qa-card">
+            <div class="qa-card__title">Test Execution Steps</div>
+            <ol class="qa-steps">
+                @foreach (var step in _detail.Steps)
+                {
+                    <li>
+                        <span class="qa-steps__n">@step.Order</span>
+                        <div class="flex-grow-1">
+                            <div>@step.Description</div>
+                        </div>
+                        <span class="qa-badge @(step.Status == "PASS" ? "qa-badge--pass" : "qa-badge--fail")">@step.Status</span>
+                    </li>
+                }
+            </ol>
+        </div>
+        <div class="qa-card">
+            <div class="qa-card__title">Database Verification</div>
+            @if (_detail.DatabaseChecks.Count == 0)
+            {
+                <p class="text-muted">No explicit DB checks tagged in this report.</p>
+            }
+            else
+            {
+                <table class="qa-table">
+                    <thead><tr><th>Check</th><th>Status</th><th>Notes</th></tr></thead>
+                    <tbody>
+                    @foreach (var d in _detail.DatabaseChecks)
+                    {
+                        <tr>
+                            <td>@d.Name</td>
+                            <td><span class="qa-badge @(d.Status == "PASS" ? "qa-badge--pass" : "qa-badge--fail")">@d.Status</span></td>
+                            <td class="text-muted">@d.Notes</td>
+                        </tr>
+                    }
+                    </tbody>
+                </table>
+            }
+        </div>
+    </div>
+
+    <div class="qa-card qa-section">
+        <div class="qa-card__title">API Verification</div>
+        @if (_detail.ApiCalls.Count == 0)
+        {
+            <p class="text-muted mb-0">No API error telemetry captured for this run.</p>
+        }
+        else
+        {
+            <table class="qa-table">
+                <thead><tr><th>Method</th><th>Endpoint</th><th>Status</th><th>Result</th><th>Body</th></tr></thead>
+                <tbody>
+                @foreach (var a in _detail.ApiCalls)
+                {
+                    <tr>
+                        <td>@a.Method</td>
+                        <td style="max-width:280px;word-break:break-all">@a.Endpoint</td>
+                        <td>@(a.Status?.ToString() ?? "—")</td>
+                        <td><span class="qa-badge @(a.Result == "PASS" ? "qa-badge--pass" : "qa-badge--fail")">@a.Result</span></td>
+                        <td class="small text-muted">@a.BodyPreview</td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        }
+    </div>
+
+    <div class="qa-card qa-section qa-accordion">
+        <div class="qa-card__title">Console & Network Telemetry</div>
+        <details open>
+            <summary>Console Errors (@_detail.Telemetry.ConsoleErrors.Count)</summary>
+            <pre>@(string.Join("\n", _detail.Telemetry.ConsoleErrors.DefaultIfEmpty("(none)")))</pre>
+        </details>
+        <details>
+            <summary>JavaScript Errors (@_detail.Telemetry.JsErrors.Count)</summary>
+            <pre>@(string.Join("\n", _detail.Telemetry.JsErrors.DefaultIfEmpty("(none)")))</pre>
+        </details>
+        <details>
+            <summary>Network Errors (@_detail.Telemetry.NetworkErrors.Count)</summary>
+            <pre>@string.Join("\n", _detail.Telemetry.NetworkErrors.Select(e => e.ToString()).DefaultIfEmpty("(none)"))</pre>
+        </details>
+        <details>
+            <summary>API Errors (@_detail.Telemetry.ApiErrors.Count)</summary>
+            <pre>@string.Join("\n", _detail.Telemetry.ApiErrors.Select(e => e.ToString()).DefaultIfEmpty("(none)"))</pre>
+        </details>
+    </div>
+
+    <div class="qa-card qa-section" id="screenshots">
+        <div class="qa-card__title">Screenshots</div>
+        @if (_detail.Screenshots.Count == 0)
+        {
+            <p class="text-muted mb-0">No screenshots linked for this stamp.</p>
+        }
+        else
+        {
+            <div class="qa-gallery">
+                @foreach (var shot in _detail.Screenshots)
+                {
+                    <a href="@Api.Absolute(shot)" target="_blank" title="Open full size">
+                        <img src="@Api.Absolute(shot)" alt="Evidence screenshot" loading="lazy" />
+                    </a>
+                }
+            </div>
+        }
+    </div>
+
+    <div class="qa-card qa-section">
+        <div class="qa-card__title">Videos</div>
+        @if (_detail.Videos.Count == 0)
+        {
+            <p class="text-muted mb-0">No recent videos found under artifacts/videos.</p>
+        }
+        else
+        {
+            <div class="row g-3">
+                @foreach (var v in _detail.Videos.Take(3))
+                {
+                    <div class="col-md-6">
+                        <video controls style="width:100%;border-radius:10px;background:#000">
+                            <source src="@Api.Absolute(v)" />
+                        </video>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public string Id { get; set; } = "";
+    private ReportDetailDto? _detail;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _error = null;
+        _detail = null;
+        try
+        {
+            _detail = await Api.GetReportAsync(Id);
+            if (_detail == null) _error = "Report not found.";
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+    }
+
+    private static string BadgeClass(string overall) =>
+        overall.Contains("FAIL", StringComparison.OrdinalIgnoreCase) && !overall.Contains("FINDINGS", StringComparison.OrdinalIgnoreCase)
+            ? "qa-badge--fail"
+            : overall.Contains("FINDINGS", StringComparison.OrdinalIgnoreCase) ? "qa-badge--warn" : "qa-badge--pass";
+
+    private static string SevClass(string? s) => (s ?? "").ToLowerInvariant() switch
+    {
+        "critical" => "qa-badge--critical",
+        "high" => "qa-badge--high",
+        "medium" => "qa-badge--medium",
+        "low" => "qa-badge--low",
+        _ => "qa-badge--info"
+    };
+
+    private static string TypeBadge(string? type) =>
+        (type ?? "").Contains("Post-Fix", StringComparison.OrdinalIgnoreCase) ? "qa-badge--info"
+        : (type ?? "").Contains("Initial", StringComparison.OrdinalIgnoreCase) ? "qa-badge--warn"
+        : "qa-badge--pass";
+}

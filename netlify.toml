@@ -1,0 +1,19 @@
+[build]
+  command = "dotnet publish FastFoodPOS.Blazor/FastFoodPOS.Blazor.csproj -c Release -o publish"
+  publish = "publish/wwwroot"
+  functions = ""
+
+[build.environment]
+  DOTNET_VERSION = "9.0.x"
+  NODE_VERSION = "20"
+
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Frame-Options = "DENY"
+    X-Content-Type-Options = "nosniff"

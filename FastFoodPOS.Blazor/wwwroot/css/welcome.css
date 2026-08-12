@@ -1,0 +1,373 @@
+/* Welcome Screen — McDonald's-style kiosk design */
+
+:root {
+    --welcome-bg: #f4f4f4;
+    --welcome-text: #292929;
+    --welcome-text-secondary: #6f6f6f;
+    --welcome-border: #d9d9d9;
+    --welcome-yellow: #ffbc0d;
+    --welcome-yellow-hover: #e6a800;
+    --welcome-card-bg: #ffffff;
+    --welcome-font: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* ── Attract screen (food background + START ORDER) ── */
+.welcome-attract {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background:
+        linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0.55)),
+        url('../images/welcome-bg.jpg') center / cover no-repeat;
+    z-index: 100;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+    transition: opacity 0.4s ease, visibility 0.4s ease;
+}
+
+.welcome-attract.is-hidden {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+}
+
+.welcome-attract__content {
+    text-align: center;
+    padding: 2rem;
+    width: 100%;
+    max-width: 720px;
+}
+
+.welcome-attract__logo {
+    width: 72px;
+    height: 72px;
+    background: #da291c;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 2rem;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+}
+
+.welcome-attract__logo span {
+    color: #ffbc0d;
+    font-size: 2.5rem;
+    font-weight: 900;
+    font-family: var(--welcome-font);
+    line-height: 1;
+}
+
+.welcome-attract__headline {
+    color: #ffffff;
+    font-size: clamp(2rem, 5vw, 3.25rem);
+    font-weight: 700;
+    font-family: var(--welcome-font);
+    margin-bottom: 0.75rem;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+    letter-spacing: -0.02em;
+}
+
+.welcome-attract__subline {
+    color: rgba(255, 255, 255, 0.9);
+    font-size: clamp(1.1rem, 2.5vw, 1.5rem);
+    font-weight: 400;
+    margin-bottom: 3rem;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.welcome-btn-start {
+    display: block;
+    width: 100%;
+    max-width: 520px;
+    margin: 0 auto;
+    min-height: 88px;
+    padding: 1.25rem 2.5rem;
+    background: var(--welcome-yellow);
+    border: none;
+    border-radius: 6px;
+    color: var(--welcome-text);
+    font-family: var(--welcome-font);
+    font-size: clamp(1.5rem, 3.5vw, 2rem);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    pointer-events: none; /* parent full-screen button owns the hit target */
+}
+
+button.welcome-attract {
+    appearance: none;
+    -webkit-appearance: none;
+    border: none;
+    margin: 0;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: center;
+}
+
+button.welcome-attract:focus {
+    outline: none;
+}
+
+button.welcome-attract:focus-visible {
+    outline: 3px solid var(--welcome-yellow);
+    outline-offset: -6px;
+}
+
+button.welcome-attract:active .welcome-btn-start {
+    background: var(--welcome-yellow-hover);
+}
+
+/* ── Order type screen (screenshot match) ── */
+.welcome-order-type {
+    min-height: 100vh;
+    min-height: 100dvh;
+    background: var(--welcome-bg);
+    display: flex;
+    flex-direction: column;
+    font-family: var(--welcome-font);
+    color: var(--welcome-text);
+    overflow: hidden;
+}
+
+.welcome-order-type__main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 2.5rem 2rem;
+}
+
+.welcome-order-type__title {
+    font-size: clamp(1.75rem, 4vw, 2.75rem);
+    font-weight: 700;
+    text-align: center;
+    color: var(--welcome-text);
+    margin-bottom: 3.5rem;
+    letter-spacing: -0.01em;
+    line-height: 1.2;
+}
+
+/* Dine In / Take Away cards */
+.welcome-dining-cards {
+    display: flex;
+    gap: 2rem;
+    justify-content: center;
+    align-items: stretch;
+    width: 100%;
+    max-width: 680px;
+    margin-bottom: 4rem;
+}
+
+.welcome-dining-card {
+    flex: 1;
+    max-width: 300px;
+    min-height: 340px;
+    background: var(--welcome-card-bg);
+    border: 1.5px solid var(--welcome-border);
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 2rem 1.5rem 2.5rem;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+
+.welcome-dining-card:active {
+    transform: scale(0.97);
+    border-color: #aaaaaa;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+.welcome-dining-card__label {
+    font-size: clamp(1.25rem, 2.5vw, 1.5rem);
+    font-weight: 600;
+    color: var(--welcome-text);
+    margin-bottom: 2rem;
+}
+
+.welcome-dining-card__icon {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+}
+
+/* Dine In tray illustration */
+.welcome-icon-tray {
+    position: relative;
+    width: 140px;
+    height: 120px;
+}
+
+.welcome-icon-tray__base {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 130px;
+    height: 18px;
+    background: #c8c8c8;
+    border-radius: 4px;
+}
+
+.welcome-icon-tray__cup {
+    position: absolute;
+    bottom: 18px;
+    left: 18px;
+    width: 44px;
+    height: 70px;
+    background: linear-gradient(to bottom, #ffffff 40%, #008938 40%);
+    border: 2px solid #006633;
+    border-radius: 4px 4px 2px 2px;
+}
+
+.welcome-icon-tray__cup::after {
+    content: '';
+    position: absolute;
+    top: -12px;
+    right: -14px;
+    width: 20px;
+    height: 14px;
+    border: 3px solid #006633;
+    border-left: none;
+    border-radius: 0 8px 8px 0;
+}
+
+.welcome-icon-tray__box {
+    position: absolute;
+    bottom: 18px;
+    right: 14px;
+    width: 56px;
+    height: 52px;
+    background: #c8965a;
+    border: 2px solid #a67c4a;
+    border-radius: 4px;
+    box-shadow: inset 0 -8px 0 rgba(0, 0, 0, 0.08);
+}
+
+/* Take Away bag illustration */
+.welcome-icon-bag {
+    width: 100px;
+    height: 120px;
+    background: #c8965a;
+    border: 2px solid #a67c4a;
+    border-radius: 4px 4px 8px 8px;
+    position: relative;
+    clip-path: polygon(8% 0%, 92% 0%, 100% 100%, 0% 100%);
+}
+
+.welcome-icon-bag::before {
+    content: 'M';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 2.5rem;
+    font-weight: 900;
+    color: #ffbc0d;
+    font-family: var(--welcome-font);
+}
+
+.welcome-icon-bag::after {
+    content: '';
+    position: absolute;
+    top: -8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 60px;
+    height: 16px;
+    background: #b8894f;
+    border-radius: 4px 4px 0 0;
+}
+
+/* Footer */
+.welcome-order-type__footer {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 2rem 2rem;
+    position: relative;
+    min-height: 96px;
+}
+
+.welcome-qr-btn {
+    position: absolute;
+    right: 2rem;
+    bottom: 2rem;
+    width: 72px;
+    height: 72px;
+    background: var(--welcome-yellow);
+    border: none;
+    border-radius: 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: manipulation;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+
+.welcome-qr-btn i {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    font-size: 1.375rem;
+    line-height: 1;
+    color: var(--welcome-text);
+}
+
+.welcome-qr-btn span {
+    font-size: 0.55rem;
+    font-weight: 600;
+    color: var(--welcome-text);
+    margin-top: 2px;
+    line-height: 1.1;
+    text-align: center;
+}
+
+.welcome-legal {
+    position: absolute;
+    left: 1.5rem;
+    bottom: 1rem;
+    font-size: 0.65rem;
+    color: #999;
+    max-width: 200px;
+    line-height: 1.3;
+}
+
+/* Portrait kiosk optimization */
+@media (max-width: 600px) {
+    .welcome-dining-cards {
+        flex-direction: column;
+        align-items: center;
+        gap: 1.5rem;
+    }
+
+    .welcome-dining-card {
+        max-width: 100%;
+        width: 100%;
+        min-height: 280px;
+    }
+
+    .welcome-qr-btn {
+        right: 1rem;
+        bottom: 1rem;
+        width: 64px;
+        height: 64px;
+    }
+}

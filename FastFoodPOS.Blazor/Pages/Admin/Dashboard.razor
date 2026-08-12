@@ -1,0 +1,1221 @@
+@page "/admin"
+@using System.Text.Json
+@using Microsoft.AspNetCore.Components.Forms
+@using FastFoodPOS.Blazor.Models
+@using FastFoodPOS.Blazor.Services
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject MediaUrl Media
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div class="admin-body">
+    <div class="admin-layout">
+        <aside class="admin-sidebar">
+            <div class="admin-sidebar__brand">
+                <div class="admin-sidebar__logo">M</div>
+                <div>
+                    <p class="admin-sidebar__title">FastFood POS</p>
+                    <p class="admin-sidebar__subtitle">Admin Panel</p>
+                </div>
+            </div>
+            <ul class="admin-nav">
+                <li><button class="admin-nav__link @Active("dashboard")" @onclick='() => SetPanel("dashboard")'><i class="bi bi-speedometer2"></i> Dashboard</button></li>
+                <li><button class="admin-nav__link @Active("reports")" @onclick='() => SetPanel("reports")'><i class="bi bi-bar-chart-line"></i> Reports</button></li>
+                <li><button class="admin-nav__link @Active("categories")" @onclick='() => SetPanel("categories")'><i class="bi bi-grid"></i> Categories</button></li>
+                <li><button class="admin-nav__link @Active("products")" @onclick='() => SetPanel("products")'><i class="bi bi-box-seam"></i> Products</button></li>
+                <li><button class="admin-nav__link @Active("orders")" @onclick='() => SetPanel("orders")'><i class="bi bi-receipt"></i> Orders</button></li>
+            </ul>
+            <div class="admin-sidebar__footer">FastFood POS System v1.0 (.NET)</div>
+        </aside>
+
+        <div class="admin-main">
+            <header class="admin-topbar">
+                <h1 class="admin-topbar__heading">@_title</h1>
+                <a class="admin-btn admin-btn--secondary" href="/welcome"><i class="bi bi-display"></i> Kiosk</a>
+            </header>
+
+            <div class="admin-content">
+                @if (!string.IsNullOrEmpty(_success))
+                {
+                    <div class="admin-alert admin-alert--success" role="status">@_success</div>
+                }
+                @if (!string.IsNullOrEmpty(_error))
+                {
+                    <div class="admin-alert admin-alert--error" role="alert">@_error</div>
+                }
+
+                @if (_panel == "dashboard")
+                {
+                    <div class="admin-toolbar">
+                        <div class="admin-filter-group">
+                            <label>Period</label>
+                            <select class="admin-select" @bind="_preset" @bind:after="LoadDashboard">
+                                <option value="today">Today</option>
+                                <option value="yesterday">Yesterday</option>
+                                <option value="last_7_days">Last 7 Days</option>
+                                <option value="last_30_days">Last 30 Days</option>
+                                <option value="this_month">This Month</option>
+                            </select>
+                        </div>
+                        <button type="button" class="admin-btn admin-btn--secondary" @onclick="LoadDashboard">
+                            <i class="bi bi-arrow-clockwise"></i> Refresh
+                        </button>
+                    </div>
+
+                    @if (_loadingDash)
+                    {
+                        <div class="admin-loading"><div class="spinner-border text-warning"></div><span>Loading analytics…</span></div>
+                    }
+                    else if (_dash != null)
+                    {
+                        <div class="admin-kpi-grid">
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__icon admin-kpi-card__icon--green"><i class="bi bi-currency-dollar"></i></div>
+                                <div class="admin-kpi-card__label">Total Sales</div>
+                                <div class="admin-kpi-card__value">@Money(_dash.TotalSales)</div>
+                            </div>
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__icon admin-kpi-card__icon--blue"><i class="bi bi-graph-up"></i></div>
+                                <div class="admin-kpi-card__label">Net Sales</div>
+                                <div class="admin-kpi-card__value">@Money(_dash.NetSales)</div>
+                            </div>
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__icon admin-kpi-card__icon--purple"><i class="bi bi-percent"></i></div>
+                                <div class="admin-kpi-card__label">GST Collected</div>
+                                <div class="admin-kpi-card__value">@Money(_dash.GstCollected)</div>
+                            </div>
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__icon admin-kpi-card__icon--slate"><i class="bi bi-receipt"></i></div>
+                                <div class="admin-kpi-card__label">Orders</div>
+                                <div class="admin-kpi-card__value">@_dash.OrderCount</div>
+                            </div>
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__icon admin-kpi-card__icon--teal"><i class="bi bi-basket"></i></div>
+                                <div class="admin-kpi-card__label">Avg Order Value</div>
+                                <div class="admin-kpi-card__value">@Money(_dash.AverageOrderValue)</div>
+                            </div>
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__icon admin-kpi-card__icon--amber"><i class="bi bi-hourglass-split"></i></div>
+                                <div class="admin-kpi-card__label">Pending</div>
+                                <div class="admin-kpi-card__value">@_dash.PendingOrders</div>
+                            </div>
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__icon admin-kpi-card__icon--red"><i class="bi bi-fire"></i></div>
+                                <div class="admin-kpi-card__label">Preparing</div>
+                                <div class="admin-kpi-card__value">@_dash.PreparingOrders</div>
+                            </div>
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__icon admin-kpi-card__icon--green"><i class="bi bi-check2-circle"></i></div>
+                                <div class="admin-kpi-card__label">Completed</div>
+                                <div class="admin-kpi-card__value">@_dash.CompletedOrders</div>
+                            </div>
+                        </div>
+
+                        <div class="admin-charts-grid">
+                            <div class="admin-card admin-chart-card">
+                                <div class="admin-card__header"><h2 class="admin-card__title">Daily Sales Trend</h2></div>
+                                <canvas id="chart-daily-sales" height="140"></canvas>
+                            </div>
+                            <div class="admin-card admin-chart-card">
+                                <div class="admin-card__header"><h2 class="admin-card__title">Monthly Sales Trend</h2></div>
+                                <canvas id="chart-monthly-sales" height="140"></canvas>
+                            </div>
+                            <div class="admin-card admin-chart-card">
+                                <div class="admin-card__header"><h2 class="admin-card__title">Orders by Status</h2></div>
+                                <canvas id="chart-orders-status" height="140"></canvas>
+                            </div>
+                            <div class="admin-card admin-chart-card">
+                                <div class="admin-card__header"><h2 class="admin-card__title">Top Selling Products</h2></div>
+                                <canvas id="chart-top-products" height="140"></canvas>
+                            </div>
+                            <div class="admin-card admin-chart-card">
+                                <div class="admin-card__header"><h2 class="admin-card__title">Category Sales</h2></div>
+                                <canvas id="chart-category-sales" height="140"></canvas>
+                            </div>
+                            <div class="admin-card admin-chart-card">
+                                <div class="admin-card__header"><h2 class="admin-card__title">Sales by Order Type</h2></div>
+                                <canvas id="chart-order-type" height="140"></canvas>
+                            </div>
+                            <div class="admin-card admin-chart-card">
+                                <div class="admin-card__header"><h2 class="admin-card__title">Payment Methods</h2></div>
+                                <canvas id="chart-payment" height="140"></canvas>
+                            </div>
+                            <div class="admin-card admin-chart-card">
+                                <div class="admin-card__header"><h2 class="admin-card__title">Revenue vs GST</h2></div>
+                                <canvas id="chart-revenue-gst" height="140"></canvas>
+                            </div>
+                            <div class="admin-card admin-chart-card admin-chart-card--wide">
+                                <div class="admin-card__header"><h2 class="admin-card__title">Hourly Orders (Busiest Hours)</h2></div>
+                                <canvas id="chart-hourly" height="100"></canvas>
+                            </div>
+                        </div>
+
+                        <div class="admin-card mt-3">
+                            <div class="admin-card__header"><h2 class="admin-card__title">Orders by Status — Detail</h2></div>
+                            <div class="table-responsive">
+                                <table class="admin-table">
+                                    <thead><tr><th>Status</th><th>Count</th><th>Share</th></tr></thead>
+                                    <tbody>
+                                    @{
+                                        var statusTotal = (_dash.OrdersByStatus ?? new()).Sum(x => x.Value);
+                                    }
+                                    @foreach (var row in _dash.OrdersByStatus ?? new())
+                                    {
+                                        var pct = statusTotal <= 0 ? 0 : Math.Round(row.Value / statusTotal * 100m, 1);
+                                        <tr>
+                                            <td><span class="badge @StatusBadge(row.Label)">@row.Label</span></td>
+                                            <td>@((int)row.Value)</td>
+                                            <td>@pct%</td>
+                                        </tr>
+                                    }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="admin-card mt-3">
+                            <div class="admin-card__header"><h2 class="admin-card__title">Recent Orders</h2></div>
+                            <div class="table-responsive">
+                                <table class="admin-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Order #</th>
+                                            <th>Customer</th>
+                                            <th>Total</th>
+                                            <th>Status</th>
+                                            <th>Payment</th>
+                                            <th>Type</th>
+                                            <th>Date</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                    @if (_dash.RecentOrders == null || !_dash.RecentOrders.Any())
+                                    {
+                                        <tr><td colspan="7" class="text-muted">No recent orders yet.</td></tr>
+                                    }
+                                    else
+                                    {
+                                        @foreach (var o in _dash.RecentOrders)
+                                        {
+                                            <tr>
+                                                <td>@o.OrderNumber</td>
+                                                <td>@(string.IsNullOrWhiteSpace(o.CustomerName) ? "—" : o.CustomerName)</td>
+                                                <td>@Money(o.TotalAmount)</td>
+                                                <td><span class="badge @StatusBadge(o.Status)">@TitleCase(o.Status)</span></td>
+                                                <td>@(o.PaymentMethod ?? "cash")</td>
+                                                <td>@FormatType(o.OrderType)</td>
+                                                <td>@FormatDate(o.CreatedDate)</td>
+                                            </tr>
+                                        }
+                                    }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    }
+                }
+                else if (_panel == "reports")
+                {
+                    <div class="admin-toolbar">
+                        <div class="admin-filter-group">
+                            <label>Date Range</label>
+                            <select class="admin-select" @bind="_reportPreset">
+                                <option value="today">Today</option>
+                                <option value="yesterday">Yesterday</option>
+                                <option value="last_7_days">Last 7 Days</option>
+                                <option value="last_30_days">Last 30 Days</option>
+                                <option value="this_month">This Month</option>
+                            </select>
+                        </div>
+                        <button type="button" class="admin-btn admin-btn--primary" @onclick="LoadReports">
+                            <i class="bi bi-funnel"></i> Apply Filters
+                        </button>
+                    </div>
+                    @if (_sales != null)
+                    {
+                        <div class="admin-kpi-grid">
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__label">Total Sales</div>
+                                <div class="admin-kpi-card__value">@Money(_sales.TotalSales)</div>
+                            </div>
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__label">Net Sales</div>
+                                <div class="admin-kpi-card__value">@Money(_sales.NetSales)</div>
+                            </div>
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__label">GST</div>
+                                <div class="admin-kpi-card__value">@Money(_sales.GstCollected)</div>
+                            </div>
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__label">Orders</div>
+                                <div class="admin-kpi-card__value">@_sales.OrderCount</div>
+                            </div>
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__label">Cancelled</div>
+                                <div class="admin-kpi-card__value">@_sales.CancelledOrders</div>
+                            </div>
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__label">Avg Order Value</div>
+                                <div class="admin-kpi-card__value">@Money(_sales.AverageOrderValue)</div>
+                            </div>
+                        </div>
+                    }
+                    <div class="admin-card mt-3">
+                        <div class="admin-card__header"><h2 class="admin-card__title">Best Selling Products</h2></div>
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead><tr><th>Product</th><th>Qty Sold</th><th>Revenue</th></tr></thead>
+                                <tbody>
+                                @foreach (var p in _topProducts)
+                                {
+                                    <tr>
+                                        <td>@p.ProductName</td>
+                                        <td>@p.QuantitySold</td>
+                                        <td>@Money(p.Revenue)</td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+                else if (_panel == "categories")
+                {
+                    <div class="admin-toolbar">
+                        <button type="button" class="admin-btn admin-btn--primary" @onclick="BeginNewCategory">
+                            <i class="bi bi-plus"></i> Add Category
+                        </button>
+                    </div>
+                    @if (_editingCategory)
+                    {
+                        <div class="admin-card mb-3 p-3">
+                            <div class="mb-2">
+                                <label>Name <span class="text-danger">*</span></label>
+                                <input class="form-control @(string.IsNullOrEmpty(_catNameError) ? "" : "is-invalid")"
+                                       @bind="_catForm.Name"
+                                       @bind:event="oninput"
+                                       @bind:after="ClearCategoryNameError" />
+                                @if (!string.IsNullOrEmpty(_catNameError))
+                                {
+                                    <div class="invalid-feedback d-block">@_catNameError</div>
+                                }
+                            </div>
+                            <div class="mb-2">
+                                <label>Category Image</label>
+                                <div class="admin-upload">
+                                    <label class="admin-upload__browse">
+                                        <span class="admin-btn admin-btn--secondary admin-btn--sm">
+                                            <i class="bi bi-upload"></i> Choose File
+                                        </span>
+                                        <InputFile OnChange="OnCategoryImageSelected"
+                                                   accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                                                   disabled="@(_catBusy || _catUploading)" />
+                                    </label>
+                                    @if (!string.IsNullOrEmpty(_catFileName))
+                                    {
+                                        <span class="admin-upload__filename">@_catFileName</span>
+                                    }
+                                    @if (_catUploading)
+                                    {
+                                        <span class="admin-upload__status" role="status">
+                                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                            Uploading…
+                                        </span>
+                                    }
+                                </div>
+                                <div class="mt-2">
+                                    <img src="@CategoryImagePreviewSrc"
+                                         alt="Category image preview"
+                                         class="admin-upload-preview"
+                                         onerror="this.onerror=null;this.src='images/categories/burgers.png';" />
+                                </div>
+                            </div>
+                            <button class="admin-btn admin-btn--primary" @onclick="SaveCategory" disabled="@(_catBusy || _catUploading)">Save</button>
+                            <button class="admin-btn admin-btn--secondary ms-2" @onclick="CancelCategoryEdit" disabled="@(_catBusy || _catUploading)">Cancel</button>
+                        </div>
+                    }
+                    <div class="admin-card">
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead><tr><th>ID</th><th>Name</th><th>Image</th><th></th></tr></thead>
+                                <tbody>
+                                @foreach (var c in _categories)
+                                {
+                                    <tr>
+                                        <td>@c.Id</td>
+                                        <td>@c.Name</td>
+                                        <td>
+                                            <img src="@CategoryThumb(c.Image, c.Name)"
+                                                 alt=""
+                                                 class="admin-category-thumb"
+                                                 onerror="this.onerror=null;this.src='images/categories/burgers.png';" />
+                                        </td>
+                                        <td class="text-end">
+                                            <button class="admin-btn admin-btn--secondary btn-sm" @onclick="() => EditCategory(c)">Edit</button>
+                                            <button class="admin-btn admin-btn--secondary btn-sm" @onclick="() => DeleteCategory(c.Id)" disabled="@_catBusy">Delete</button>
+                                        </td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+                else if (_panel == "products")
+                {
+                    <div class="admin-toolbar">
+                        <button type="button" class="admin-btn admin-btn--primary" @onclick="BeginNewProduct">
+                            <i class="bi bi-plus"></i> Add Product
+                        </button>
+                    </div>
+                    @if (_editingProduct)
+                    {
+                        <div class="admin-card mb-3 p-3">
+                            <div class="row g-2">
+                                <div class="col-md-4"><label>Name</label><input class="form-control" @bind="_prodForm.Name" /></div>
+                                <div class="col-md-4">
+                                    <label>Category</label>
+                                    <select class="form-select" @bind="_prodForm.CategoryId">
+                                        @foreach (var c in _categories)
+                                        {
+                                            <option value="@c.Id">@c.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <div class="col-md-4"><label>Price</label><input class="form-control" type="number" step="0.01" @bind="_prodForm.Price" /></div>
+                                <div class="col-12"><label>Description</label><textarea class="form-control" @bind="_prodForm.Description"></textarea></div>
+
+                                <div class="col-md-6">
+                                    <label>Large Image URL</label>
+                                    <input class="form-control"
+                                           @bind="_prodForm.LargeImage"
+                                           @bind:event="oninput"
+                                           @bind:after="ClearLargeLocalPreview"
+                                           placeholder="Paste URL or upload a file below"
+                                           disabled="@_prodUploading" />
+                                    <div class="admin-upload">
+                                        <label class="admin-upload__browse">
+                                            <span class="admin-btn admin-btn--secondary admin-btn--sm">
+                                                <i class="bi bi-upload"></i> Choose File
+                                            </span>
+                                            <InputFile OnChange="OnLargeImageSelected"
+                                                       accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                                                       disabled="@_prodUploading" />
+                                        </label>
+                                        @if (!string.IsNullOrEmpty(_largeFileName))
+                                        {
+                                            <span class="admin-upload__filename">@_largeFileName</span>
+                                        }
+                                        @if (_prodUploadingLarge)
+                                        {
+                                            <span class="admin-upload__status" role="status">
+                                                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                                Uploading…
+                                            </span>
+                                        }
+                                        @if (!string.IsNullOrEmpty(LargeImagePreviewSrc))
+                                        {
+                                            <img src="@LargeImagePreviewSrc"
+                                                 alt="Large image preview"
+                                                 class="admin-upload-preview"
+                                                 onerror="this.onerror=null;this.src='images/categories/burgers.png';" />
+                                        }
+                                    </div>
+                                </div>
+
+                                <div class="col-md-6">
+                                    <label>Small Image URL</label>
+                                    <input class="form-control"
+                                           @bind="_prodForm.SmallImage"
+                                           @bind:event="oninput"
+                                           @bind:after="ClearSmallLocalPreview"
+                                           placeholder="Paste URL or upload a file below"
+                                           disabled="@_prodUploading" />
+                                    <div class="admin-upload">
+                                        <label class="admin-upload__browse">
+                                            <span class="admin-btn admin-btn--secondary admin-btn--sm">
+                                                <i class="bi bi-upload"></i> Choose File
+                                            </span>
+                                            <InputFile OnChange="OnSmallImageSelected"
+                                                       accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                                                       disabled="@_prodUploading" />
+                                        </label>
+                                        @if (!string.IsNullOrEmpty(_smallFileName))
+                                        {
+                                            <span class="admin-upload__filename">@_smallFileName</span>
+                                        }
+                                        @if (_prodUploadingSmall)
+                                        {
+                                            <span class="admin-upload__status" role="status">
+                                                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                                                Uploading…
+                                            </span>
+                                        }
+                                        @if (!string.IsNullOrEmpty(SmallImagePreviewSrc))
+                                        {
+                                            <img src="@SmallImagePreviewSrc"
+                                                 alt="Small image preview"
+                                                 class="admin-upload-preview"
+                                                 onerror="this.onerror=null;this.src='images/categories/burgers.png';" />
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                            <button class="admin-btn admin-btn--primary mt-3"
+                                    @onclick="SaveProduct"
+                                    disabled="@(_prodBusy || _prodUploading)">Save</button>
+                            <button class="admin-btn admin-btn--secondary mt-3 ms-2"
+                                    @onclick="CancelProductEdit"
+                                    disabled="@(_prodBusy || _prodUploading)">Cancel</button>
+                        </div>
+                    }
+                    <div class="admin-card">
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Price</th><th></th></tr></thead>
+                                <tbody>
+                                @foreach (var p in _products)
+                                {
+                                    <tr>
+                                        <td>@p.Id</td>
+                                        <td>@p.Name</td>
+                                        <td>@CategoryName(p.CategoryId)</td>
+                                        <td>@Money(p.Price)</td>
+                                        <td class="text-end">
+                                            <button class="admin-btn admin-btn--secondary btn-sm" @onclick="() => EditProduct(p)">Edit</button>
+                                            <button class="admin-btn admin-btn--secondary btn-sm" @onclick="() => DeleteProduct(p.Id)">Delete</button>
+                                        </td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+                else if (_panel == "orders")
+                {
+                    <div class="admin-toolbar admin-toolbar--wrap">
+                        <div class="admin-filter-group">
+                            <label>Status filter</label>
+                            <select class="admin-select" @bind="_orderStatusFilter" @bind:after="StateHasChanged">
+                                <option value="">All statuses</option>
+                                @foreach (var s in _statuses)
+                                {
+                                    <option value="@s">@TitleCase(s)</option>
+                                }
+                            </select>
+                        </div>
+                        <button type="button" class="admin-btn admin-btn--secondary" @onclick="LoadOrders">
+                            <i class="bi bi-arrow-clockwise"></i> Refresh
+                        </button>
+                    </div>
+                    <div class="admin-kpi-grid mb-3">
+                        @foreach (var s in _statuses)
+                        {
+                            var count = _orders.Count(o => string.Equals(o.Status, s, StringComparison.OrdinalIgnoreCase));
+                            <div class="admin-kpi-card">
+                                <div class="admin-kpi-card__label">@TitleCase(s)</div>
+                                <div class="admin-kpi-card__value">@count</div>
+                            </div>
+                        }
+                    </div>
+                    <div class="admin-card">
+                        <div class="table-responsive">
+                            <table class="admin-table">
+                                <thead>
+                                    <tr>
+                                        <th>Order #</th>
+                                        <th>Customer</th>
+                                        <th>Total</th>
+                                        <th>Status</th>
+                                        <th>Payment</th>
+                                        <th>Type</th>
+                                        <th>Date</th>
+                                        <th>Update status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                @foreach (var o in FilteredOrders)
+                                {
+                                    <tr>
+                                        <td>@o.OrderNumber</td>
+                                        <td>@(string.IsNullOrWhiteSpace(o.CustomerName) ? "—" : o.CustomerName)</td>
+                                        <td>@Money(o.TotalAmount)</td>
+                                        <td><span class="badge @StatusBadge(o.Status)">@TitleCase(o.Status)</span></td>
+                                        <td>@(o.PaymentMethod ?? "cash")</td>
+                                        <td>@FormatType(o.OrderType)</td>
+                                        <td>@FormatDate(o.CreatedDate)</td>
+                                        <td>
+                                            <select class="form-select form-select-sm" value="@o.Status"
+                                                    @onchange="e => ChangeStatus(o.Id, e.Value?.ToString())">
+                                                @foreach (var s in _statuses)
+                                                {
+                                                    <option value="@s">@TitleCase(s)</option>
+                                                }
+                                            </select>
+                                        </td>
+                                    </tr>
+                                }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private string _panel = "dashboard";
+    private string _title = "Dashboard";
+    private string _preset = "last_30_days";
+    private string _reportPreset = "last_30_days";
+    private string _orderStatusFilter = "";
+    private string? _error;
+    private string? _success;
+    private string? _catNameError;
+    private bool _catBusy;
+    private bool _catUploading;
+    private string? _catFileName;
+    private string? _catLocalPreview;
+    private CancellationTokenSource? _catUploadCts;
+    private bool _loadingDash;
+    private bool _chartsDirty;
+    private DashboardDto? _dash;
+    private SalesReportDto? _sales;
+    private List<TopProductDto> _topProducts = new();
+    private List<CategoryDto> _categories = new();
+    private List<ProductDto> _products = new();
+    private List<OrderResponse> _orders = new();
+    private bool _editingCategory;
+    private bool _editingProduct;
+    private bool _prodBusy;
+    private bool _prodUploadingLarge;
+    private bool _prodUploadingSmall;
+    private int? _editCatId;
+    private int? _editProdId;
+    private CategoryDto _catForm = new();
+    private ProductDto _prodForm = new();
+    private string? _largeFileName;
+    private string? _smallFileName;
+    private string? _largeLocalPreview;
+    private string? _smallLocalPreview;
+    private CancellationTokenSource? _prodUploadCts;
+    private readonly string[] _statuses = ["pending", "confirmed", "preparing", "ready", "completed", "cancelled"];
+    private static readonly HashSet<string> AllowedImageExt = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".jpg", ".jpeg", ".png", ".webp"
+    };
+    private const long MaxImageBytes = 5 * 1024 * 1024;
+
+    private bool _prodUploading => _prodUploadingLarge || _prodUploadingSmall;
+
+    private string CategoryImagePreviewSrc =>
+        !string.IsNullOrWhiteSpace(_catLocalPreview)
+            ? _catLocalPreview!
+            : CategoryThumb(_catForm.Image, _catForm.Name);
+
+    private string? LargeImagePreviewSrc =>
+        !string.IsNullOrWhiteSpace(_largeLocalPreview)
+            ? _largeLocalPreview
+            : string.IsNullOrWhiteSpace(_prodForm.LargeImage)
+                ? null
+                : Media.Resolve(_prodForm.LargeImage);
+
+    private string? SmallImagePreviewSrc =>
+        !string.IsNullOrWhiteSpace(_smallLocalPreview)
+            ? _smallLocalPreview
+            : string.IsNullOrWhiteSpace(_prodForm.SmallImage)
+                ? null
+                : Media.Resolve(_prodForm.SmallImage);
+
+    private IEnumerable<OrderResponse> FilteredOrders =>
+        string.IsNullOrEmpty(_orderStatusFilter)
+            ? _orders
+            : _orders.Where(o => string.Equals(o.Status, _orderStatusFilter, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDashboard();
+        await LoadMasterData();
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_panel == "dashboard" && _chartsDirty && _dash != null && !_loadingDash)
+        {
+            _chartsDirty = false;
+            try
+            {
+                var payload = JsonSerializer.Serialize(_dash, JsonOpts.Default);
+                using var doc = JsonDocument.Parse(payload);
+                await JS.InvokeVoidAsync("AdminCharts.renderDashboard", doc.RootElement);
+            }
+            catch { /* Chart.js may still be loading */ }
+        }
+    }
+
+    private string Active(string panel) => _panel == panel ? "is-active" : "";
+
+    private async Task SetPanel(string panel)
+    {
+        if (_panel == "dashboard" && panel != "dashboard")
+        {
+            try { await JS.InvokeVoidAsync("AdminCharts.destroyAll"); } catch { }
+        }
+
+        _panel = panel;
+        _title = panel switch
+        {
+            "reports" => "Reports",
+            "categories" => "Categories",
+            "products" => "Products",
+            "orders" => "Orders",
+            _ => "Dashboard"
+        };
+        _error = null;
+        _success = null;
+        if (panel == "dashboard") await LoadDashboard();
+        if (panel == "reports") await LoadReports();
+        if (panel is "categories" or "products") await LoadMasterData();
+        if (panel == "orders") await LoadOrders();
+    }
+
+    private async Task LoadDashboard()
+    {
+        _loadingDash = true;
+        try
+        {
+            _dash = await Api.GetDashboardAsync(_preset);
+            _error = null;
+            _chartsDirty = true;
+        }
+        catch (Exception ex) { _error = "API unavailable: " + ex.Message; }
+        finally { _loadingDash = false; }
+    }
+
+    private async Task LoadReports()
+    {
+        try
+        {
+            _sales = await Api.GetSalesReportAsync(_reportPreset);
+            _topProducts = await Api.GetTopProductsAsync(_reportPreset) ?? new();
+            _error = null;
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task LoadMasterData()
+    {
+        try
+        {
+            _categories = await Api.GetCategoriesAsync() ?? new();
+            _products = await Api.GetProductsAsync() ?? new();
+        }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private async Task LoadOrders()
+    {
+        try { _orders = await Api.GetOrdersAsync() ?? new(); _error = null; }
+        catch (Exception ex) { _error = ex.Message; }
+    }
+
+    private void BeginNewCategory()
+    {
+        CancelCategoryUpload();
+        ResetCategoryUploadState();
+        _editCatId = null;
+        _catForm = new CategoryDto();
+        _catNameError = null;
+        _error = null;
+        _success = null;
+        _editingCategory = true;
+    }
+
+    private void EditCategory(CategoryDto c)
+    {
+        CancelCategoryUpload();
+        ResetCategoryUploadState();
+        _editCatId = c.Id;
+        _catForm = new CategoryDto { Id = c.Id, Name = c.Name, Image = c.Image };
+        _catNameError = null;
+        _error = null;
+        _success = null;
+        _editingCategory = true;
+    }
+
+    private void CancelCategoryEdit()
+    {
+        CancelCategoryUpload();
+        ResetCategoryUploadState();
+        _editingCategory = false;
+        _catNameError = null;
+        _error = null;
+        _success = null;
+    }
+
+    private void ClearCategoryNameError() => _catNameError = null;
+
+    private async Task OnCategoryImageSelected(InputFileChangeEventArgs e) =>
+        await UploadCategoryImageAsync(e.File);
+
+    private async Task UploadCategoryImageAsync(IBrowserFile? file)
+    {
+        if (file == null) return;
+
+        _error = null;
+        _success = null;
+        _catNameError = null;
+
+        var validationError = ValidateImageFile(file);
+        if (validationError != null)
+        {
+            _error = validationError;
+            return;
+        }
+
+        CancelCategoryUpload();
+        _catUploadCts = new CancellationTokenSource();
+        var ct = _catUploadCts.Token;
+        _catUploading = true;
+        _catFileName = file.Name;
+
+        try
+        {
+            await using var readStream = file.OpenReadStream(MaxImageBytes, ct);
+            using var buffer = new MemoryStream();
+            await readStream.CopyToAsync(buffer, ct);
+            var bytes = buffer.ToArray();
+
+            var contentType = string.IsNullOrWhiteSpace(file.ContentType)
+                ? GuessContentType(file.Name)
+                : file.ContentType;
+            _catLocalPreview = $"data:{contentType};base64,{Convert.ToBase64String(bytes)}";
+
+            await using var uploadStream = new MemoryStream(bytes);
+            var result = await Api.UploadImageAsync(uploadStream, file.Name, contentType, "categories", ct);
+            if (!result.Ok || string.IsNullOrWhiteSpace(result.Data?.Url ?? result.Data?.Path))
+            {
+                _error = string.IsNullOrWhiteSpace(result.Detail)
+                    ? "Image upload failed. Please try again."
+                    : result.Detail;
+                return;
+            }
+
+            _catForm.Image = (result.Data!.Url ?? result.Data.Path)!.Trim();
+            _catLocalPreview = null;
+            _success = "Category image uploaded successfully.";
+        }
+        catch (OperationCanceledException)
+        {
+            // User cancelled / navigated away
+        }
+        catch (Exception ex)
+        {
+            _error = "Image upload failed: " + ex.Message;
+        }
+        finally
+        {
+            _catUploading = false;
+        }
+    }
+
+    private void ResetCategoryUploadState()
+    {
+        _catFileName = null;
+        _catLocalPreview = null;
+        _catUploading = false;
+    }
+
+    private void CancelCategoryUpload()
+    {
+        try { _catUploadCts?.Cancel(); } catch { /* ignore */ }
+        _catUploadCts?.Dispose();
+        _catUploadCts = null;
+    }
+
+    private async Task SaveCategory()
+    {
+        _error = null;
+        _success = null;
+        _catNameError = null;
+
+        if (_catUploading)
+        {
+            _error = "Please wait for the image upload to finish.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_catForm.Name))
+        {
+            _catNameError = "Category name is required.";
+            return;
+        }
+
+        _catBusy = true;
+        try
+        {
+            _catForm.Name = _catForm.Name.Trim();
+            _catForm.Image = string.IsNullOrWhiteSpace(_catForm.Image) ? null : _catForm.Image.Trim();
+
+            var result = _editCatId == null
+                ? await Api.CreateCategoryAsync(_catForm)
+                : await Api.UpdateCategoryAsync(_editCatId.Value, _catForm);
+
+            if (!result.Ok)
+            {
+                if (result.StatusCode is 400 && !string.IsNullOrWhiteSpace(result.Detail) &&
+                    result.Detail.Contains("name", StringComparison.OrdinalIgnoreCase))
+                {
+                    _catNameError = result.Detail;
+                }
+                else
+                {
+                    _error = FriendlyCategoryError(result.StatusCode, result.Detail);
+                }
+                return;
+            }
+
+            CancelCategoryUpload();
+            ResetCategoryUploadState();
+            _editingCategory = false;
+            _success = _editCatId == null
+                ? "Category created successfully."
+                : "Category updated successfully.";
+            await LoadMasterData();
+        }
+        catch (Exception ex)
+        {
+            _error = "Could not save category. " + ex.Message;
+        }
+        finally
+        {
+            _catBusy = false;
+        }
+    }
+
+    private async Task DeleteCategory(int id)
+    {
+        _error = null;
+        _success = null;
+
+        var confirmed = await JS.InvokeAsync<bool>("confirm", "Are you sure you want to delete this category?");
+        if (!confirmed) return;
+
+        _catBusy = true;
+        try
+        {
+            var result = await Api.DeleteCategoryAsync(id);
+            if (!result.Ok)
+            {
+                _error = result.StatusCode is 400 or 409
+                    ? "This category cannot be deleted because products are assigned to it."
+                    : FriendlyCategoryError(result.StatusCode, result.Detail);
+                return;
+            }
+
+            _success = "Category deleted successfully.";
+            await LoadMasterData();
+        }
+        catch (Exception ex)
+        {
+            _error = "Could not delete category. " + ex.Message;
+        }
+        finally
+        {
+            _catBusy = false;
+        }
+    }
+
+    private string CategoryThumb(string? image, string? name) =>
+        Media.CategoryImage(image, name);
+
+    private static string FriendlyCategoryError(int status, string? detail)
+    {
+        if (status is 400 or 409)
+        {
+            if (!string.IsNullOrWhiteSpace(detail) &&
+                !detail.Contains("SqlException", StringComparison.OrdinalIgnoreCase) &&
+                !detail.Contains("at Microsoft.", StringComparison.OrdinalIgnoreCase))
+                return detail;
+            return "This category cannot be deleted because products are assigned to it.";
+        }
+
+        if (status == 404) return "Category not found.";
+        if (!string.IsNullOrWhiteSpace(detail) &&
+            !detail.Contains("SqlException", StringComparison.OrdinalIgnoreCase))
+            return detail;
+        return "Something went wrong. Please try again.";
+    }
+
+    private void BeginNewProduct()
+    {
+        ResetProductUploadState();
+        _editProdId = null;
+        _prodForm = new ProductDto { CategoryId = _categories.FirstOrDefault()?.Id ?? 1 };
+        _editingProduct = true;
+        _error = null;
+        _success = null;
+    }
+
+    private void EditProduct(ProductDto p)
+    {
+        ResetProductUploadState();
+        _editProdId = p.Id;
+        _prodForm = new ProductDto
+        {
+            Id = p.Id,
+            CategoryId = p.CategoryId,
+            Name = p.Name,
+            Description = p.Description,
+            LargeImage = p.LargeImage,
+            SmallImage = p.SmallImage,
+            Price = p.Price
+        };
+        _editingProduct = true;
+        _error = null;
+        _success = null;
+    }
+
+    private void CancelProductEdit()
+    {
+        CancelProductUpload();
+        ResetProductUploadState();
+        _editingProduct = false;
+        _error = null;
+        _success = null;
+    }
+
+    private void ClearLargeLocalPreview() => _largeLocalPreview = null;
+    private void ClearSmallLocalPreview() => _smallLocalPreview = null;
+
+    private async Task OnLargeImageSelected(InputFileChangeEventArgs e) =>
+        await UploadProductImageAsync(e.File, isLarge: true);
+
+    private async Task OnSmallImageSelected(InputFileChangeEventArgs e) =>
+        await UploadProductImageAsync(e.File, isLarge: false);
+
+    private async Task UploadProductImageAsync(IBrowserFile? file, bool isLarge)
+    {
+        if (file == null) return;
+
+        _error = null;
+        _success = null;
+
+        var validationError = ValidateImageFile(file);
+        if (validationError != null)
+        {
+            _error = validationError;
+            return;
+        }
+
+        CancelProductUpload();
+        _prodUploadCts = new CancellationTokenSource();
+        var ct = _prodUploadCts.Token;
+
+        if (isLarge)
+        {
+            _prodUploadingLarge = true;
+            _largeFileName = file.Name;
+        }
+        else
+        {
+            _prodUploadingSmall = true;
+            _smallFileName = file.Name;
+        }
+
+        try
+        {
+            await using var readStream = file.OpenReadStream(MaxImageBytes, ct);
+            using var buffer = new MemoryStream();
+            await readStream.CopyToAsync(buffer, ct);
+            var bytes = buffer.ToArray();
+
+            var contentType = string.IsNullOrWhiteSpace(file.ContentType)
+                ? GuessContentType(file.Name)
+                : file.ContentType;
+            var localPreview = $"data:{contentType};base64,{Convert.ToBase64String(bytes)}";
+            if (isLarge) _largeLocalPreview = localPreview;
+            else _smallLocalPreview = localPreview;
+
+            await using var uploadStream = new MemoryStream(bytes);
+            var result = await Api.UploadImageAsync(uploadStream, file.Name, contentType, "products", ct);
+            if (!result.Ok || string.IsNullOrWhiteSpace(result.Data?.Url ?? result.Data?.Path))
+            {
+                _error = string.IsNullOrWhiteSpace(result.Detail)
+                    ? "Image upload failed. Please try again."
+                    : result.Detail;
+                return;
+            }
+
+            var url = (result.Data!.Url ?? result.Data.Path)!.Trim();
+            if (isLarge)
+            {
+                _prodForm.LargeImage = url;
+                _largeLocalPreview = null;
+                if (string.IsNullOrWhiteSpace(_prodForm.SmallImage))
+                    _prodForm.SmallImage = url;
+            }
+            else
+            {
+                _prodForm.SmallImage = url;
+                _smallLocalPreview = null;
+            }
+
+            _success = $"Image uploaded successfully: {url}";
+        }
+        catch (OperationCanceledException)
+        {
+            // User cancelled / navigated away
+        }
+        catch (Exception ex)
+        {
+            _error = "Image upload failed: " + ex.Message;
+        }
+        finally
+        {
+            if (isLarge) _prodUploadingLarge = false;
+            else _prodUploadingSmall = false;
+        }
+    }
+
+    private static string? ValidateImageFile(IBrowserFile file)
+    {
+        var ext = Path.GetExtension(file.Name);
+        if (string.IsNullOrWhiteSpace(ext) || !AllowedImageExt.Contains(ext))
+            return "Only JPG, JPEG, PNG, and WEBP images are allowed.";
+
+        if (file.Size <= 0)
+            return "Please choose a valid image file.";
+
+        if (file.Size > MaxImageBytes)
+            return "Image must be 5 MB or smaller.";
+
+        return null;
+    }
+
+    private static string GuessContentType(string fileName) =>
+        Path.GetExtension(fileName).ToLowerInvariant() switch
+        {
+            ".png" => "image/png",
+            ".webp" => "image/webp",
+            _ => "image/jpeg"
+        };
+
+    private void ResetProductUploadState()
+    {
+        _largeFileName = null;
+        _smallFileName = null;
+        _largeLocalPreview = null;
+        _smallLocalPreview = null;
+        _prodUploadingLarge = false;
+        _prodUploadingSmall = false;
+    }
+
+    private void CancelProductUpload()
+    {
+        try { _prodUploadCts?.Cancel(); } catch { /* ignore */ }
+        _prodUploadCts?.Dispose();
+        _prodUploadCts = null;
+    }
+
+    private async Task SaveProduct()
+    {
+        if (_prodUploading)
+        {
+            _error = "Please wait for the image upload to finish.";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_prodForm.Name))
+        {
+            _error = "Product name is required.";
+            return;
+        }
+
+        _prodBusy = true;
+        _error = null;
+        _success = null;
+        try
+        {
+            ProductDto? saved;
+            if (_editProdId == null)
+                saved = await Api.CreateProductAsync(_prodForm);
+            else
+                saved = await Api.UpdateProductAsync(_editProdId.Value, _prodForm);
+
+            if (saved == null)
+            {
+                _error = "Could not save the product. Please try again.";
+                return;
+            }
+
+            _success = _editProdId == null
+                ? $"Product “{saved.Name}” created."
+                : $"Product “{saved.Name}” updated.";
+            CancelProductUpload();
+            ResetProductUploadState();
+            _editingProduct = false;
+            await LoadMasterData();
+        }
+        catch (Exception ex)
+        {
+            _error = "Could not save the product: " + ex.Message;
+        }
+        finally
+        {
+            _prodBusy = false;
+        }
+    }
+
+    private async Task DeleteProduct(int id)
+    {
+        await Api.DeleteProductAsync(id);
+        await LoadMasterData();
+    }
+
+    private async Task ChangeStatus(int id, string? status)
+    {
+        if (string.IsNullOrWhiteSpace(status)) return;
+        await Api.UpdateOrderStatusAsync(id, status);
+        await LoadOrders();
+        if (_panel == "dashboard") await LoadDashboard();
+    }
+
+    private string CategoryName(int id) => _categories.FirstOrDefault(c => c.Id == id)?.Name ?? id.ToString();
+    private static string Money(decimal n) => "Rs. " + n.ToString("N2");
+    private static string FormatType(string? t) =>
+        string.Equals(t, "takeaway", StringComparison.OrdinalIgnoreCase) ? "Take Away" : "Dine In";
+    private static string FormatDate(DateTime dt)
+    {
+        var local = dt.Kind == DateTimeKind.Utc ? dt.ToLocalTime() : dt;
+        return local.ToString("dd MMM yyyy, hh:mm tt");
+    }
+    private static string TitleCase(string? s) =>
+        string.IsNullOrWhiteSpace(s) ? "—" : char.ToUpper(s[0]) + s[1..].ToLowerInvariant();
+
+    private static string StatusBadge(string? status)
+    {
+        var s = (status ?? "").ToLowerInvariant();
+        return s switch
+        {
+            "pending" => "bg-warning text-dark",
+            "confirmed" => "bg-info text-dark",
+            "preparing" => "bg-danger",
+            "ready" => "bg-primary",
+            "completed" => "bg-success",
+            "cancelled" => "bg-secondary",
+            _ => "bg-secondary"
+        };
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        CancelCategoryUpload();
+        CancelProductUpload();
+        try { await JS.InvokeVoidAsync("AdminCharts.destroyAll"); } catch { }
+    }
+}

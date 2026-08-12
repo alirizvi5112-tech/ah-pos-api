@@ -1,0 +1,136 @@
+@using FastFoodPOS.Blazor.Services
+@using FastFoodPOS.Blazor.Models
+@using Microsoft.JSInterop
+@inject NavigationManager Nav
+@inject CartState Cart
+@inject KioskSession Session
+@inject IJSRuntime Js
+@implements IAsyncDisposable
+
+@page "/"
+@page "/welcome"
+
+<div class="kiosk-body" data-kiosk-page="welcome">
+    @if (_showAttract)
+    {
+        <button type="button"
+                class="welcome-attract"
+                id="welcome-attract-hit"
+                aria-label="Touch to start order"
+                @onpointerdown="OnAttractPointerDown"
+                @onclick="DismissAttract">
+                <div class="welcome-attract__content">
+                <div class="welcome-attract__logo" aria-hidden="true"><span>M</span></div>
+                <div class="welcome-attract__headline">Order Here</div>
+                <p class="welcome-attract__subline">Fresh food, made just for you</p>
+                <span class="welcome-btn-start">START ORDER</span>
+            </div>
+        </button>
+    }
+    else
+    {
+        <section class="welcome-order-type">
+            <main class="welcome-order-type__main">
+                <h2 class="welcome-order-type__title">Where will you be eating today?</h2>
+                <div class="welcome-dining-cards">
+                    <button type="button" class="welcome-dining-card" @onclick='() => StartOrder("dine-in")'>
+                        <span class="welcome-dining-card__label">Dine In</span>
+                        <div class="welcome-dining-card__icon">
+                            <div class="welcome-icon-tray" aria-hidden="true">
+                                <div class="welcome-icon-tray__base"></div>
+                                <div class="welcome-icon-tray__cup"></div>
+                                <div class="welcome-icon-tray__box"></div>
+                            </div>
+                        </div>
+                    </button>
+                    <button type="button" class="welcome-dining-card" @onclick='() => StartOrder("takeaway")'>
+                        <span class="welcome-dining-card__label">Take Away</span>
+                        <div class="welcome-dining-card__icon">
+                            <div class="welcome-icon-bag" aria-hidden="true"></div>
+                        </div>
+                    </button>
+                </div>
+            </main>
+            <footer class="welcome-order-type__footer">
+                <p class="welcome-legal">© FastFood POS System. All rights reserved.</p>
+                <button type="button" class="welcome-qr-btn" aria-label="Scan QR code">
+                    <i class="bi bi-phone"></i>
+                    <span>Scan<br>QR</span>
+                </button>
+            </footer>
+        </section>
+    }
+</div>
+
+@code {
+    private bool _showAttract = true;
+    private bool _dismissed;
+    private DotNetObjectReference<Welcome>? _dotNetRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || !_showAttract)
+            return;
+
+        _dotNetRef = DotNetObjectReference.Create(this);
+        try
+        {
+            await Js.InvokeVoidAsync("kioskWelcome.bindAttract", _dotNetRef);
+        }
+        catch
+        {
+            // JS helper may not be ready yet; Blazor pointer handlers still work.
+        }
+    }
+
+    private void OnAttractPointerDown(PointerEventArgs e)
+    {
+        // Primary contact only (mouse left / touch / pen)
+        if (e.Button == 0 || e.PointerType is "touch" or "pen")
+            DismissAttract();
+    }
+
+    private void DismissAttract()
+    {
+        if (_dismissed)
+            return;
+
+        _dismissed = true;
+        _showAttract = false;
+        _ = UnbindJsAsync();
+        StateHasChanged();
+    }
+
+    private async Task UnbindJsAsync()
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("kioskWelcome.unbindAttract");
+        }
+        catch { /* ignore */ }
+    }
+
+    [JSInvokable]
+    public void DismissAttractFromJs()
+    {
+        DismissAttract();
+    }
+
+    private async Task StartOrder(string orderType)
+    {
+        await Session.SetAsync("kiosk_order_type", orderType);
+        await Cart.ClearAsync();
+        Nav.NavigateTo("/categories");
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await Js.InvokeVoidAsync("kioskWelcome.unbindAttract");
+        }
+        catch { /* ignore */ }
+
+        _dotNetRef?.Dispose();
+    }
+}

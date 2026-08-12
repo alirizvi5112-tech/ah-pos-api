@@ -1,0 +1,218 @@
+@page "/categories"
+@using FastFoodPOS.Blazor.Models
+@using FastFoodPOS.Blazor.Services
+@inject ApiClient Api
+@inject NavigationManager Nav
+@inject CartState Cart
+@inject KioskSession Session
+@inject MediaUrl Media
+
+<div class="kiosk-body kiosk-menu-page" data-kiosk-page="categories">
+    <div class="kiosk-menu-page__body">
+        <aside class="kiosk-sidebar">
+            <div class="kiosk-sidebar__logo">
+                <div class="kiosk-sidebar__logo-mark" aria-hidden="true"><span>M</span></div>
+            </div>
+            <ul class="kiosk-sidebar__nav">
+                <li class="kiosk-sidebar__item">
+                    <button type="button" class="kiosk-sidebar__link is-active" @onclick='() => Nav.NavigateTo("/categories")'>
+                        <i class="bi bi-house-door-fill"></i>
+                        <span>Home</span>
+                    </button>
+                </li>
+                @foreach (var cat in _categories)
+                {
+                    <li class="kiosk-sidebar__item">
+                        <button type="button" class="kiosk-sidebar__link" @onclick="() => OpenCategory(cat)">
+                            <i class="bi @KioskCatalog.IconFor(cat.Name)"></i>
+                            <span>@cat.Name</span>
+                        </button>
+                    </li>
+                }
+            </ul>
+        </aside>
+
+        <main class="kiosk-menu-main">
+            <h1 class="kiosk-menu-main__title">Discover Our Menu</h1>
+
+            @if (_loading)
+            {
+                <p class="text-muted">Loading menu…</p>
+            }
+            else if (_error != null)
+            {
+                <p class="text-danger text-center py-5">@_error</p>
+            }
+            else
+            {
+                <div class="row kiosk-category-grid">
+                    @foreach (var cat in _categories)
+                    {
+                        <div class="col-6">
+                            <button type="button" class="kiosk-category-card-btn" @onclick="() => OpenCategory(cat)">
+                                <div class="card">
+                                    <div class="card-body">
+                                        <h2 class="card-title">@cat.Name</h2>
+                                        <div class="card-img-wrap">
+                                            <img src="@Media.CategoryImage(cat.Image, cat.Name)"
+                                                 alt="@cat.Name" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </button>
+                        </div>
+                    }
+                </div>
+
+                <section class="kiosk-popular" aria-labelledby="popular-items-title">
+                    <h2 class="kiosk-popular__title" id="popular-items-title">Popular Items</h2>
+                    <div class="kiosk-popular__grid">
+                        @foreach (var item in _popular)
+                        {
+                            <button type="button" class="kiosk-popular-card" @onclick="() => OpenPopular(item)">
+                                <div class="kiosk-popular-card__media">
+                                    @if (!string.IsNullOrEmpty(item.Badge))
+                                    {
+                                        <span class="kiosk-popular-card__badge">@item.Badge</span>
+                                    }
+                                    <img src="@item.Image" alt="@item.Name" />
+                                </div>
+                                <div class="kiosk-popular-card__body">
+                                    <h3 class="kiosk-popular-card__name">@item.Name</h3>
+                                    <p class="kiosk-popular-card__price">@Format(item.Price)</p>
+                                </div>
+                            </button>
+                        }
+                    </div>
+                </section>
+            }
+        </main>
+    </div>
+
+    <footer class="kiosk-bottom-bar">
+        <div class="kiosk-bottom-bar__total">
+            <div class="kiosk-bottom-bar__logo" aria-hidden="true"><span>M</span></div>
+            <span class="kiosk-bottom-bar__amount">@Format(Cart.Total)</span>
+        </div>
+        <div class="kiosk-bottom-bar__actions">
+            <button type="button" class="kiosk-bottom-bar__btn" @onclick="StartOver">Start Over</button>
+        </div>
+        <button type="button" class="kiosk-bottom-bar__qr" aria-label="Scan QR code">
+            <i class="bi bi-qr-code-scan"></i>
+            <span>Have a code? Scan or tap here</span>
+        </button>
+    </footer>
+</div>
+
+@code {
+    private List<CategoryDto> _categories = new();
+    private List<PopularItem> _popular = new();
+    private bool _loading = true;
+    private string? _error;
+
+    private static readonly PopularItem[] PopularSeed =
+    {
+        new("Big Mac", 612.50m, "images/products/popular-big-mac.png", null, new[] { "Big Mac" }),
+        new("Spicy McChicken", 548.00m, "images/products/popular-spicy-mcchicken.png", "Spicy",
+            new[] { "Spicy McChicken", "Spicy McCrispy", "Spicy Chicken Burger" }),
+        new("McChicken", 675.25m, "images/products/popular-mcchicken.png", null, new[] { "McChicken" })
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Cart.LoadAsync();
+        try
+        {
+            _categories = await Api.GetCategoriesAsync() ?? new();
+            await LoadPopularAsync();
+        }
+        catch (Exception ex)
+        {
+            _error = "Unable to load menu. Please check the server is running. " + ex.Message;
+        }
+        finally { _loading = false; }
+    }
+
+    private async Task LoadPopularAsync()
+    {
+        _popular = new();
+        foreach (var seed in PopularSeed)
+        {
+            var matched = await FindProductAsync(seed.MatchNames);
+            _popular.Add(new PopularItem(
+                seed.Name,
+                matched?.Price ?? seed.Price,
+                matched != null ? Media.ProductImage(matched.LargeImage, matched.SmallImage) : seed.Image,
+                seed.Badge,
+                seed.MatchNames,
+                matched?.Id,
+                matched?.CategoryId));
+        }
+    }
+
+    private async Task<ProductDto?> FindProductAsync(string[] names)
+    {
+        var preferred = new[] { "Burgers", "Chicken & Fish", "Extra Value Meal", "Combos" };
+        var ordered = preferred
+            .Select(n => _categories.FirstOrDefault(c => c.Name.Equals(n, StringComparison.OrdinalIgnoreCase)))
+            .Where(c => c != null)
+            .Concat(_categories.Where(c => !preferred.Contains(c.Name, StringComparer.OrdinalIgnoreCase)))
+            .Cast<CategoryDto>();
+
+        foreach (var cat in ordered)
+        {
+            try
+            {
+                var products = await Api.GetProductsByCategoryAsync(cat.Id) ?? new();
+                var match = products.FirstOrDefault(p =>
+                    names.Any(n => p.Name.Equals(n, StringComparison.OrdinalIgnoreCase)));
+                if (match != null) return match;
+            }
+            catch { /* try next category */ }
+        }
+        return null;
+    }
+
+    private async Task OpenCategory(CategoryDto cat)
+    {
+        await Session.SetAsync("kiosk_selected_category",
+            System.Text.Json.JsonSerializer.Serialize(new { id = cat.Id, name = cat.Name }));
+        Nav.NavigateTo($"/products/{cat.Id}");
+    }
+
+    private async Task OpenPopular(PopularItem item)
+    {
+        if (item.ProductId is int pid)
+        {
+            Nav.NavigateTo($"/product/{pid}");
+            return;
+        }
+        await Cart.AddAsync(new CartItem
+        {
+            ProductId = 0,
+            Name = item.Name,
+            Image = item.Image,
+            Quantity = 1,
+            UnitPrice = item.Price,
+            Size = "regular"
+        });
+    }
+
+    private async Task StartOver()
+    {
+        await Cart.ClearAsync();
+        await Session.RemoveAsync("kiosk_selected_category");
+        Nav.NavigateTo("/welcome");
+    }
+
+    private static string Format(decimal n) => "Rs. " + n.ToString("N2");
+
+    private sealed record PopularItem(
+        string Name,
+        decimal Price,
+        string Image,
+        string? Badge,
+        string[] MatchNames,
+        int? ProductId = null,
+        int? CategoryId = null);
+}

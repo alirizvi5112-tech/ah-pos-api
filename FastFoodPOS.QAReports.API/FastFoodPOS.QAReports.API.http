@@ -1,0 +1,6 @@
+@FastFoodPOS.QAReports.API_HostAddress = http://localhost:5156
+
+GET {{FastFoodPOS.QAReports.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
